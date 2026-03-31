@@ -1,0 +1,37 @@
+Package: moveprofile
+Title: Segmentation  and Profile-Based Classification of Animal Movement Strategies
+Version: 0.1.0
+Authors@R: c(
+    person("Ivo", "Kadlec", , "kadlec@fzp.czu.cz", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0000-0000-0000")),
+    person("Johannes", "Signer", , "jsigner@uni-goettingen.de", role = "aut")
+    )
+Description: Classification of animal movement profiles/strategies using GPS tracking data. 
+    Implements a profile-based approach using Net Squared Displacement (NSD) metrics with 
+    bootstrap confidence intervals. Provides tools for trajectory segmentation, 
+    interactive breakpoint detection, and integration with the 'amt' package.
+License: 
+URL: https://github.com/username/moveprofile
+BugReports: https://github.com/username/moveprofile/issues
+Depends: 
+    R (>= 4.1.0)
+Imports:
+    dplyr (>= 1.0.0),
+    ggplot2 (>= 3.4.0),
+    plotly (>= 4.10.0),
+    rlang (>= 1.0.0),
+    tibble (>= 3.0.0),
+    tidyr (>= 1.0.0),
+    zoo
+Suggests:
+    amt,
+    knitr,
+    rmarkdown,
+    sf,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Encoding: UTF-8
+LazyData: true
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3

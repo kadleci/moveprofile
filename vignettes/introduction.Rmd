@@ -1,0 +1,88 @@
+---
+title: "Introduction to moveprofile"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Introduction to moveprofile}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5
+)
+```
+
+```{r setup}
+library(moveprofile)
+```
+
+## Overview
+
+The **moveprofile** package provides tools for classifying animal movement strategies using GPS tracking data. It implements a profile-based approach using Net Squared Displacement (NSD) metrics with bootstrap confidence intervals.
+
+## Workflow
+
+The typical workflow consists of:
+
+1. Create mvmt object from GPS data
+2. Calculate daily centroids
+3. Calculate Net Squared Displacement (NSD)
+4. Detect breakpoints and segment trajectory
+5. Classify segments using training profiles
+6. Review and assign final classification
+
+## Example
+
+```{r example, eval = FALSE}
+# Training data (with known behaviors)
+train <- mvmt(training_data, 
+              id = id, time = timestamp, x = x, y = y,
+              training = TRUE, behavior = behavior)
+
+# Test data
+test <- mvmt(test_data, 
+             id = id, time = timestamp, x = x, y = y)
+
+# Calculate NSD
+nsd_train <- train |> centroids() |> nsd()
+nsd_test <- test |> centroids() |> nsd()
+
+# Interactive segmentation
+plot_interactive(nsd_test, id = "animal1")
+segmented <- nsd_test |> breakpoints(id = "animal1")
+
+# Classification
+results <- classify(segmented, nsd_train, 
+                    bootstrap = "single", n_boot = 1000)
+
+# Review
+final <- review(results)
+
+# Add to GPS data
+classified <- add_class(segmented, final)
+```
+
+## Movement Strategies
+
+The package supports classification of common movement strategies:
+
+- **Residential**: Animals remain in a relatively fixed home range
+- **Floating**: Intermediate movement without established territory
+- **Dispersal**: Directional movement to new area
+- **Migration**: Seasonal movement between distinct areas
+
+## Integration with amt
+
+Results can be converted to amt format for further analysis:
+
+```{r amt, eval = FALSE}
+track <- mvmt_to_amt(classified, id = "animal1")
+
+# Use amt functions
+track |> amt::hr_kde()
+track |> amt::steps()
+```
