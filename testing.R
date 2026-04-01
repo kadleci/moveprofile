@@ -149,3 +149,4 @@ gps_classified <- add_class(animal_bp, results = final)
 # Convert mvmt object to amt track for further analysis
 library(amt)
 track_CZE01 <- mvmt_to_amt(data = gps_classified, id = "CZE01")
+
