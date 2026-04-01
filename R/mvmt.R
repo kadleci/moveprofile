@@ -38,7 +38,7 @@ mvmt <- function(data,
 
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # CAPTURE COLUMN NAMES (tidyverse style - no quotes needed)
+  # CAPTURE COLUMN NAMES
   # ═══════════════════════════════════════════════════════════════════════════
 
   id_col <- rlang::as_name(rlang::enquo(id))
@@ -211,7 +211,7 @@ mvmt <- function(data,
 
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # BUILD OUTPUT (list structure for working $ operator)
+  # BUILD OUTPUT
   # ═══════════════════════════════════════════════════════════════════════════
 
   result <- c(

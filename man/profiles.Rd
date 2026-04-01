@@ -23,12 +23,11 @@ Available metrics (NSD-based):
 \itemize{
 \item slope - linear trend of NSD
 \item r_squared - R² of linear model
-\item nsd_cv - coefficient of variation
-\item nsd_range - max - min NSD
+\item nsd_cv - coefficient of variation (normalized)
 \item rolling_var - mean rolling variance
 \item volatility - mean absolute change
-\item reversal_rate - direction change frequency
-\item autocorrelation - lag-1 autocorrelation
+\item reversal_rate - direction change frequency (0-1)
+\item autocorrelation - lag-1 autocorrelation (-1 to 1)
 }
 }
 \examples{

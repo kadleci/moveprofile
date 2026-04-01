@@ -101,8 +101,7 @@ add_class <- function(data, results, class_column = "auto") {
     animal_data$key <- NULL
 
     # Update in data object
-    idx <- which(data$id == id)
-    data$data[[idx]] <- animal_data
+    data[[id]] <- animal_data
   }
 
   # Update stage

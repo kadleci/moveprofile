@@ -17,7 +17,7 @@
 \arguments{
 \item{x}{An mvmt object}
 
-\item{id}{Character. Plot only this animal/segment ID. If NULL, plots all.}
+\item{id}{Character. Plot only this animal/segment ID. If NULL, plots all (returns list).}
 
 \item{type}{Plot type:
 \itemize{
@@ -36,7 +36,7 @@
 \item{...}{Additional arguments}
 }
 \value{
-A ggplot object (or patchwork for type = "both")
+A ggplot object (single id) or named list of ggplot objects (all ids)
 }
 \description{
 Unified plotting function for mvmt objects. Automatically selects
@@ -47,5 +47,10 @@ plot(wolf)
 plot(wolf, id = "CZE01")
 plot(wolf_nsd, type = "nsd")
 plot(wolf_nsd, id = "AUT01", type = "both")
+
+# Plot all - returns list
+plots <- plot(wolf)
+plots$CZE01
+plots$CZE15
 
 }

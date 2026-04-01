@@ -5,7 +5,7 @@
 #' plot type based on stage, or use `type` argument to specify.
 #'
 #' @param x An mvmt object
-#' @param id Character. Plot only this animal/segment ID. If NULL, plots all.
+#' @param id Character. Plot only this animal/segment ID. If NULL, plots all (returns list).
 #' @param type Plot type:
 #'   \itemize{
 #'     \item "auto" - automatic based on stage (default)
@@ -18,13 +18,18 @@
 #' @param log_scale Logical. Use log scale for NSD? (default: FALSE)
 #' @param ... Additional arguments
 #'
-#' @return A ggplot object (or patchwork for type = "both")
+#' @return A ggplot object (single id) or named list of ggplot objects (all ids)
 #'
 #' @examples
 #' plot(wolf)
 #' plot(wolf, id = "CZE01")
 #' plot(wolf_nsd, type = "nsd")
 #' plot(wolf_nsd, id = "AUT01", type = "both")
+#'
+#' # Plot all - returns list
+#' plots <- plot(wolf)
+#' plots$CZE01
+#' plots$CZE15
 #'
 #' @export
 #' @method plot mvmt
@@ -62,7 +67,25 @@ plot.mvmt <- function(x,
     }
   }
 
-  # Get data and filter by id
+  # If id is NULL, loop over all animals
+  if (is.null(id)) {
+    all_ids <- unique(mvmt_data(x)$id)
+
+    plot_list <- lapply(all_ids, function(aid) {
+      plot.mvmt(x, id = aid, type = type, color_by = color_by,
+                colors = colors, log_scale = log_scale, ...)
+    })
+    names(plot_list) <- all_ids
+
+    # Print all plots
+    for (p in plot_list) {
+      print(p)
+    }
+
+    return(invisible(plot_list))
+  }
+
+  # Single animal plot
   plot_data <- mvmt_data(x)
   plot_data <- filter_by_id(plot_data, id, x)
 
@@ -83,50 +106,19 @@ plot.mvmt <- function(x,
       stop("Package 'patchwork' required for type='both'. Install with: install.packages('patchwork')")
     }
 
-    if (!is.null(id)) {
-      # Single animal - one combined plot
-      p_traj <- plot_trajectory(plot_data, id, color_var, colors, x, show_legend = FALSE, standalone = FALSE)
-      p_nsd <- plot_nsd_internal(plot_data, id, color_var, colors, log_scale, show_legend = TRUE, standalone = FALSE)
+    p_traj <- plot_trajectory(plot_data, id, color_var, colors, x, show_legend = FALSE, standalone = FALSE)
+    p_nsd <- plot_nsd_internal(plot_data, id, color_var, colors, log_scale, show_legend = TRUE, standalone = FALSE)
 
-      p <- patchwork::wrap_plots(p_traj, p_nsd, ncol = 2) +
-        patchwork::plot_layout(guides = "collect") +
-        patchwork::plot_annotation(
-          title = id,
-          theme = ggplot2::theme(
-            plot.title = ggplot2::element_text(face = "bold", size = 18, hjust = 0),
-            legend.position = "bottom"
-          )
-        ) &
-        ggplot2::theme(legend.position = "bottom")
-    } else {
-      # All animals - faceted
-      if (isTRUE(attr(x, "training"))) {
-        all_ids <- unique(plot_data$id)
-      } else {
-        all_ids <- unique(plot_data$id)
-      }
-
-      # Create list of combined plots for each animal
-      plot_list <- lapply(all_ids, function(aid) {
-        animal_data <- plot_data[plot_data$id == aid, ]
-
-        p_traj <- plot_trajectory(animal_data, aid, color_var, colors, x, show_legend = FALSE, standalone = FALSE)
-        p_nsd <- plot_nsd_internal(animal_data, aid, color_var, colors, log_scale, show_legend = FALSE, standalone = FALSE)
-
-        patchwork::wrap_plots(p_traj, p_nsd, ncol = 2) +
-          patchwork::plot_annotation(
-            title = aid,
-            theme = ggplot2::theme(
-              plot.title = ggplot2::element_text(face = "bold", size = 18, hjust = 0)
-            )
-          )
-      })
-
-      # Combine all animal plots vertically
-      p <- patchwork::wrap_plots(plot_list, ncol = 1) +
-        patchwork::plot_layout(guides = "collect") &
-        ggplot2::theme(legend.position = "bottom")
-    }
+    p <- patchwork::wrap_plots(p_traj, p_nsd, ncol = 2) +
+      patchwork::plot_layout(guides = "collect") +
+      patchwork::plot_annotation(
+        title = id,
+        theme = ggplot2::theme(
+          plot.title = ggplot2::element_text(face = "bold", size = 18, hjust = 0),
+          legend.position = "bottom"
+        )
+      ) &
+      ggplot2::theme(legend.position = "bottom")
   }
 
   p
@@ -248,7 +240,7 @@ get_theme <- function(show_legend = TRUE) {
 #' @noRd
 plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = TRUE, standalone = FALSE) {
 
-  # Title - include ID only for standalone plots
+  # Title - include ID only for standalone plots with single animal
   plot_title <- if (standalone && !is.null(id)) {
     paste("Movement Trajectory -", id)
   } else {
@@ -320,7 +312,7 @@ plot_nsd_internal <- function(plot_data, id, color_var, colors, log_scale, show_
     stop("NSD column not found. Run nsd() first.", call. = FALSE)
   }
 
-  # Title - include ID only for standalone plots
+  # Title - include ID only for standalone plots with single animal
   plot_title <- if (standalone && !is.null(id)) {
     paste("Net Squared Displacement -", id)
   } else {

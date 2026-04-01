@@ -26,12 +26,11 @@
 #' \itemize{
 #'   \item slope - linear trend of NSD
 #'   \item r_squared - R² of linear model
-#'   \item nsd_cv - coefficient of variation
-#'   \item nsd_range - max - min NSD
+#'   \item nsd_cv - coefficient of variation (normalized)
 #'   \item rolling_var - mean rolling variance
 #'   \item volatility - mean absolute change
-#'   \item reversal_rate - direction change frequency
-#'   \item autocorrelation - lag-1 autocorrelation
+#'   \item reversal_rate - direction change frequency (0-1)
+#'   \item autocorrelation - lag-1 autocorrelation (-1 to 1)
 #' }
 #'
 #' @examples
@@ -105,7 +104,7 @@ classify <- function(test_data,
   }
 
   # Default metrics
-  all_metrics <- c("slope", "r_squared", "nsd_cv", "nsd_range",
+  all_metrics <- c("slope", "r_squared", "nsd_cv",
                    "rolling_var", "volatility", "reversal_rate", "autocorrelation")
 
   if (is.null(metrics)) {
@@ -438,11 +437,6 @@ calculate_metrics_internal <- function(data, metrics) {
     } else {
       result$nsd_cv <- NA_real_
     }
-  }
-
-  # NSD_RANGE - max minus min
-  if ("nsd_range" %in% metrics) {
-    result$nsd_range <- max(nsd, na.rm = TRUE) - min(nsd, na.rm = TRUE)
   }
 
   # ROLLING_VAR - mean rolling variance
