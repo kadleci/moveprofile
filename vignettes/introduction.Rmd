@@ -351,14 +351,15 @@ classify(
 )
 ```
 
-```{r classify-single}
+```{r classify-single, echo=FALSE}
 # Single bootstrap - resamples training data
 results <- classify(
   training_data = nsd_training, 
   test_data = animal_bp,
   metrics = selected_metrics, 
   bootstrap = "single", 
-  n_boot = 100
+  n_boot = 100,
+  verbose = FALSE
 )
 
 results
@@ -505,11 +506,16 @@ nsd_train <- nsd(train_c)
 nsd_test <- nsd(test_c)
 
 # 4. Segment trajectory
-plot_interactive(nsd_test, id = "CZE01")  # Find bp_range
+plot_interactive(nsd_test, id = "CZE15")  # Find bp_range
 
 segmented <- nsd_test |>
-  breakpoints(id = "CZE01", bp_range = list(c(100, 200))) |>
-  breakpoints(id = "CZE15")
+  breakpoints(id = "CZE15", plot = TRUE,
+              bp_range = list(c(150, 220), c(220, 300)),
+              step_size = 1,
+              min_points = 10,
+              gap = 1
+  ) |>
+  breakpoints(id = "CZE01")
 
 # 5. Classify
 metrics <- c("slope", "r_squared", "rolling_var",
@@ -517,7 +523,7 @@ metrics <- c("slope", "r_squared", "rolling_var",
 
 results <- classify(nsd_train, segmented,
                     metrics = metrics,
-                    bootstrap = "single", n_boot = 1000)
+                    bootstrap = "double", n_boot = 1000)
 
 # 6. Review and finalize
 final <- review(results)
@@ -528,14 +534,6 @@ library(amt)
 track <- mvmt_to_amt(classified, id = "CZE01")
 track |> hr_kde()
 ```
-
-## References
-
-- Bunnefeld, N., Börger, L., van Moorter, B., et al. (2011). A model-driven approach to quantify migration patterns: Individual, regional and yearly differences. *Journal of Animal Ecology*, 80(2), 466–476.
-
-- Edelhoff, H., Signer, J., & Balkenhol, N. (2016). Path segmentation for beginners: An overview of current methods for detecting changes in animal movement patterns. *Movement Ecology*, 4(1), 21.
-
-- Kadlec, I. et al. (in prep). Segmentation and profile-based classification of animal tracking data.
 
 For methodology details, see the accompanying publication.
 
