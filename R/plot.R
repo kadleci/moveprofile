@@ -52,7 +52,9 @@ plot.mvmt <- function(x,
   # Auto-detect type based on stage
   if (type == "auto") {
     stage <- attr(x, "stage")
-    if (stage %in% c("nsd", "segmented", "classified")) {
+    if (stage == "classified") {
+      type <- "both"
+    } else if (stage %in% c("nsd", "segmented")) {
       type <- "nsd"
     } else {
       type <- "trajectory"
@@ -160,7 +162,12 @@ get_color_var <- function(x, color_by, plot_data = NULL) {
     return("behavior")
   }
 
-  # For test data - use segment if available, otherwise id
+  # For classified data - use classification
+  if (!is.null(plot_data) && "classification" %in% names(plot_data)) {
+    return("classification")
+  }
+
+  # For segmented data - use segment
   if (!is.null(plot_data) && "segment" %in% names(plot_data)) {
     return("segment")
   }
@@ -182,11 +189,12 @@ get_colors <- function(colors, color_var = NULL, plot_data = NULL) {
     "residential" = "#2ECC71",
     "dispersal" = "#3498DB",
     "floating" = "#F39C12",
-    "migration" = "#9B59B6"
+    "migration" = "#9B59B6",
+    "unassigned" = "#95A5A6"
   )
 
-  # If coloring by behavior, use behavior colors
-  if (!is.null(color_var) && color_var == "behavior") {
+  # If coloring by behavior or classification, use behavior colors
+  if (!is.null(color_var) && color_var %in% c("behavior", "classification")) {
     return(behavior_colors)
   }
 
@@ -268,8 +276,8 @@ plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = T
       stroke = 0.8
     )
 
-  # Add scale - with labels only for behavior
-  if (color_var == "behavior") {
+  # Add scale - with labels for behavior or classification
+  if (color_var %in% c("behavior", "classification")) {
     p <- p + ggplot2::scale_fill_manual(
       values = colors,
       name = "Strategy",
@@ -277,7 +285,8 @@ plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = T
         "residential" = "Residency",
         "dispersal" = "Dispersal",
         "floating" = "Floating",
-        "migration" = "Migration"
+        "migration" = "Migration",
+        "unassigned" = "Unassigned"
       )
     )
   } else {
@@ -335,8 +344,8 @@ plot_nsd_internal <- function(plot_data, id, color_var, colors, log_scale, show_
       stroke = 0.8
     )
 
-  # Add scale - with labels only for behavior
-  if (color_var == "behavior") {
+  # Add scale - with labels for behavior or classification
+  if (color_var %in% c("behavior", "classification")) {
     p <- p + ggplot2::scale_fill_manual(
       values = colors,
       name = "Strategy",
@@ -344,7 +353,8 @@ plot_nsd_internal <- function(plot_data, id, color_var, colors, log_scale, show_
         "residential" = "Residency",
         "dispersal" = "Dispersal",
         "floating" = "Floating",
-        "migration" = "Migration"
+        "migration" = "Migration",
+        "unassigned" = "Unassigned"
       )
     )
   } else {

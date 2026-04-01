@@ -144,6 +144,7 @@ final <- review(results)
 # Add classification to GPS data
 gps_classified <- add_class(animal_bp, results = final)
 
+plot(gps_classified, id = "CZE15", type = "both")
 
 # CONVERT TO AMT TRACK
 # Convert mvmt object to amt track for further analysis

@@ -75,6 +75,7 @@ add_class <- function(data, results, class_column = "auto") {
 
   # Get IDs in data
   all_ids <- setdiff(names(data), ".summary")
+  summary_tbl <- data$.summary
 
   # Add classification to each animal's data
   for (id in all_ids) {
@@ -102,7 +103,19 @@ add_class <- function(data, results, class_column = "auto") {
 
     # Update in data object
     data[[id]] <- animal_data
+
+    # Keep the nested summary data in sync for mvmt_data()/plot()
+    summary_idx <- if ("segment_id" %in% names(summary_tbl)) {
+      match(id, summary_tbl$segment_id)
+    } else {
+      match(id, summary_tbl$id)
+    }
+    if (!is.na(summary_idx)) {
+      summary_tbl$data[[summary_idx]] <- animal_data
+    }
   }
+
+  data$.summary <- summary_tbl
 
   # Update stage
   attr(data, "stage") <- "classified"
