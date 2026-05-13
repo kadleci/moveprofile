@@ -69,6 +69,10 @@ add_class <- function(data, results, class_column = "auto") {
     stop("Unknown class_column: ", class_column, call. = FALSE)
   }
 
+  classification_levels <- unique(as.character(class_lookup$classification))
+  classification_levels <- classification_levels[!is.na(classification_levels)]
+  classification_levels <- c(classification_levels, "unassigned")
+
   # Create lookup key
   class_lookup$key <- paste(class_lookup$id, class_lookup$segment, sep = "_")
 
@@ -94,8 +98,10 @@ add_class <- function(data, results, class_column = "auto") {
     animal_data$classification[is.na(animal_data$classification)] <- "unassigned"
 
     # Convert to factor
-    all_behaviors <- unique(c(behavior_cols, "unassigned"))
-    animal_data$classification <- factor(animal_data$classification, levels = all_behaviors)
+    animal_data$classification <- factor(
+      animal_data$classification,
+      levels = classification_levels
+    )
 
     # Remove temp key
     animal_data$key <- NULL

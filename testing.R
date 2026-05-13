@@ -19,9 +19,6 @@ data_training <- mvmt(data = wolf_train,
                       behavior = behavior)
 
 # Create test data (remove duplicates first)
-wolf_test <- wolf_test |>
-  distinct(id, timestamp, x, y, .keep_all = TRUE)
-
 data_test <- mvmt(data = wolf_test |> filter(id %in% c("CZE01", "CZE15")),
                   x = x,
                   y = y,
@@ -85,7 +82,7 @@ plot(nsd_test)
 plot(nsd_test, type = "both")
 
 # For animals with large NSD range, use plot_interactive to find suitable bp_range
-plot_interactive(data = nsd_test, id = "CZE13")
+plot_interactive(data = nsd_test, id = "CZE15")
 
 
 # BREAKPOINT DETECTION

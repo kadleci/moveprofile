@@ -13,42 +13,37 @@ knitr::opts_chunk$set(
 )
 ```
 
-# moveclass
+# moveprofile
 
 <!-- badges: start -->
 <!-- badges: end -->
 
-The goal of moveclass is to ...
+Profile-based classification of animal movement strategies using GPS tracking data.
+
+## Overview
+
+**moveprofile** implements a framework for classifying animal movement into behavioral strategies using Net Squared Displacement (NSD) metrics with bootstrap confidence intervals.
 
 ## Installation
 
-You can install the development version of moveclass like so:
+You can install the development version of moveprofile like so:
 
 ``` r
-# FILL THIS IN! HOW CAN PEOPLE INSTALL YOUR DEV PACKAGE?
+devtools::install_github("kadleci/moveprofile")
 ```
 
 ## Example
 
-This is a basic example which shows you how to solve a common problem:
-
 ```{r example}
-library(moveclass)
-## basic example code
+library(moveprofile)
+
+data("wolf_test", package = "moveprofile")
+wolf <- mvmt(wolf_test, id = id, time = timestamp, x = x, y = y, crs = 3035)
+wolf |> centroids() |> nsd()
 ```
 
-What is special about using `README.Rmd` instead of just `README.md`? You can include R chunks like so:
+## License
 
-```{r cars}
-summary(cars)
-```
+GPL-3
 
 You'll still need to render `README.Rmd` regularly, to keep `README.md` up-to-date. `devtools::build_readme()` is handy for this.
-
-You can also embed plots, for example:
-
-```{r pressure, echo = FALSE}
-plot(pressure)
-```
-
-In that case, don't forget to commit and push the resulting figure files, so they display on GitHub and CRAN.

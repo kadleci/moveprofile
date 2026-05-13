@@ -1,3 +1,3 @@
-# moveclass 0.1.0
+# moveprofile 0.1.0
 
 * Initial CRAN submission.
