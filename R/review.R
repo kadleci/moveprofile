@@ -5,31 +5,31 @@
 #' Displays each segment with probabilities and allows manual assignment.
 #'
 #' @param results A tibble from classify()
-#' @param behaviors Character vector of available behaviors.
+#' @param behaviors Character vector of available strategies.
 #'   If NULL, extracted from column names.
 #'
 #' @return A tibble with added 'final_class' column
 #'
 #' @examples
-#' results <- classify(test_data, training_data, id = "CZE01")
+#' results <- classify(unknown_data, profiles, id = "CZE01")
 #' final <- review(results)
 #'
 #' @export
-review <- function(results, behaviors = NULL) {
+review <- function(results, strategies = NULL) {
 
   if (!inherits(results, "data.frame")) {
     stop("results must be a data.frame/tibble from classify()", call. = FALSE)
   }
 
-  # Extract behaviors from column names if not provided
-  if (is.null(behaviors)) {
-    # Columns that are NOT id, segment, t_start, t_end, final_class
-    skip_cols <- c("id", "segment", "t_start", "t_end", "final_class")
-    behaviors <- setdiff(names(results), skip_cols)
+  # Extract strategies from column names if not provided
+  if (is.null(strategies)) {
+    # Columns that are NOT id, segment, t_start, t_end, final_class, class, credibility
+    skip_cols <- c("id", "segment", "t_start", "t_end", "final_class", "class", "credibility")
+    strategies <- setdiff(names(results), skip_cols)
   }
 
-  if (length(behaviors) == 0) {
-    stop("No behavior columns found in results.", call. = FALSE)
+  if (length(strategies) == 0) {
+    stop("No strategy columns found in results.", call. = FALSE)
   }
 
   # Add final_class column if not present
@@ -37,16 +37,16 @@ review <- function(results, behaviors = NULL) {
     results$final_class <- NA_character_
   }
 
-  n_strategies <- length(behaviors)
+  n_strategies <- length(strategies)
 
   cat("\n")
-  cat("═══════════════════════════════════════════════════════════════\n")
+  cat("---------------------------------------------------------------\n")
   cat("  INTERACTIVE CLASSIFICATION REVIEW\n")
-  cat("═══════════════════════════════════════════════════════════════\n\n")
+  cat("---------------------------------------------------------------\n\n")
 
   cat("Available strategies:\n")
-  for (i in seq_along(behaviors)) {
-    cat(sprintf("  %d = %s\n", i, behaviors[i]))
+  for (i in seq_along(strategies)) {
+    cat(sprintf("  %d = %s\n", i, strategies[i]))
   }
   cat("  0 = unassigned (skip)\n")
   cat("  q = quit review\n\n")
@@ -80,18 +80,18 @@ review <- function(results, behaviors = NULL) {
     cat("PROBABILITIES:\n")
 
     # Parse probabilities and find suggested class
-    probs <- numeric(length(behaviors))
-    names(probs) <- behaviors
+    probs <- numeric(length(strategies))
+    names(probs) <- strategies
 
-    for (j in seq_along(behaviors)) {
-      beh <- behaviors[j]
-      val <- row[[beh]]
+    for (j in seq_along(strategies)) {
+      strat <- strategies[j]
+      val <- row[[strat]]
 
       if (is.na(val)) {
-        cat(sprintf("  %d. %-12s  NA\n", j, beh))
+        cat(sprintf("  %d. %-12s  NA\n", j, strat))
         probs[j] <- 0
       } else {
-        cat(sprintf("  %d. %-12s  %s\n", j, beh, val))
+        cat(sprintf("  %d. %-12s  %s\n", j, strat, val))
         # Extract mean probability from string like "81.2% [63.1%, 99.4%]"
         prob_match <- regmatches(val, regexpr("^[0-9.]+", val))
         probs[j] <- as.numeric(prob_match)
@@ -104,7 +104,7 @@ review <- function(results, behaviors = NULL) {
       suggested_idx <- 0
     } else {
       suggested_idx <- which.max(probs)
-      suggested <- behaviors[suggested_idx]
+      suggested <- strategies[suggested_idx]
     }
 
     cat("\nSuggested:", suggested, "\n")
@@ -137,7 +137,7 @@ review <- function(results, behaviors = NULL) {
         } else if (user_input == "0") {
           results$final_class[i] <- NA_character_
         } else {
-          results$final_class[i] <- behaviors[as.integer(user_input)]
+          results$final_class[i] <- strategies[as.integer(user_input)]
         }
 
         assigned <- results$final_class[i]
@@ -150,9 +150,9 @@ review <- function(results, behaviors = NULL) {
     }
   }
 
-  cat("\n═══════════════════════════════════════════════════════════════\n")
+  cat("\n---------------------------------------------------------------\n")
   cat("  REVIEW COMPLETE\n")
-  cat("═══════════════════════════════════════════════════════════════\n\n")
+  cat("---------------------------------------------------------------\n\n")
 
   # Summary
   cat("Summary:\n")

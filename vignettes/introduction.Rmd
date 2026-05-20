@@ -51,7 +51,7 @@ The typical workflow consists of six steps:
 6. **Review and assign** final classification
 
 ```{r workflow-diagram, echo=FALSE, out.width="100%", eval=TRUE}
-knitr::include_graphics("../man/figures/workflow.png")
+knitr::include_graphics("Fig_workflow.png")
 ```
 
 ## Installation
@@ -62,10 +62,9 @@ devtools::install_github("kadleci/moveprofile")
 ```
 
 ```{r setup, message = FALSE, warning = FALSE}
-# For development: use devtools::load_all()
-# For installed package: use library(moveprofile)
-devtools::load_all()
-library(tidyverse)
+library(moveprofile)
+library(dplyr)
+library(ggplot2)
 ```
 
 ## Practical Recommendations
@@ -128,20 +127,20 @@ A researcher should perform this classification based on:
   
 ```{r training}
 data_training <- mvmt(
-  data = wolf_train,
+  data = wolf_profiles,
   x = x,
   y = y,
   id = id,
   time = timestamp,
   crs = 3035,
   training = TRUE,
-  behavior = behavior
+  strategy = behavior
 )
 
 data_training
 ```
 
-**Important**: The `behavior` column in your training data defines which strategies the framework will learn. These can be any categories meaningful for your species (e.g., "territorial", "nomadic", "dispersing" for wolves; or "breeding", "stopover", "migrating" for birds).
+**Important**: The `strategy` column in your training data defines which strategies the framework will learn. These can be any categories meaningful for your species (e.g., "territorial", "nomadic", "dispersing" for wolves; or "breeding", "stopover", "migrating" for birds).
 
 ### Test Data
 
@@ -150,7 +149,7 @@ Test data contains animals with unknown movement strategies to be classified:
 ```{r test}
 # Filter to 2 animals for demonstration
 data_test <- mvmt(
-  data = wolf_test |> filter(id %in% c("CZE01", "CZE15")),
+  data = wolf_unknown |> filter(id %in% c("CZE01", "CZE15")),
   x = x,
   y = y,
   id = id,
@@ -343,8 +342,8 @@ selected_metrics <- c("slope", "r_squared", "rolling_var",
 ```{r classify-no-boot, message = FALSE}
 # Without bootstrap (fastest)
 classify(
-  training_data = nsd_training, 
-  test_data = animal_bp, 
+  profiles = nsd_training, 
+  unknown_data = animal_bp, 
   id = "CZE01",
   metrics = selected_metrics, 
   bootstrap = NULL
@@ -352,10 +351,10 @@ classify(
 ```
 
 ```{r classify-single, echo=FALSE}
-# Single bootstrap - resamples training data
+# Single bootstrap - resamples reference data
 results <- classify(
-  training_data = nsd_training, 
-  test_data = animal_bp,
+  profiles = nsd_training, 
+  unknown_data = animal_bp,
   metrics = selected_metrics, 
   bootstrap = "single", 
   n_boot = 100,
@@ -366,10 +365,10 @@ results
 ```
 
 ```{r classify-double, eval = FALSE}
-# Double bootstrap - resamples both training and test (slower)
+# Double bootstrap - resamples both reference and unknown (slower)
 results <- classify(
-  training_data = nsd_training, 
-  test_data = animal_bp,
+  profiles = nsd_training, 
+  unknown_data = animal_bp,
   metrics = selected_metrics, 
   bootstrap = "double", 
   n_boot = 100
@@ -381,7 +380,7 @@ results <- classify(
 | Option | Description | Output Format | Use case |
 |--------|-------------|---------------|----------|
 | `NULL` | No bootstrap | `"73.3%"` | Quick exploration |
-| `"single"` | Resample training only | `"81.1% [63.1%, 99.4%]"` | Standard analysis |
+| `"single"` | Resample reference only | `"81.1% [63.1%, 99.4%]"` | Standard analysis |
 | `"double"` | Resample both | `"82.4% [70.1%, 90.3%]"` | Full uncertainty quantification |
 
 **Interpreting confidence intervals:**
@@ -491,10 +490,10 @@ library(moveprofile)
 library(tidyverse)
 
 # 1. Create mvmt objects
-train <- mvmt(wolf_train, id = id, time = timestamp, x = x, y = y,
-              crs = 3035, training = TRUE, behavior = behavior)
+train <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
+              crs = 3035, training = TRUE, strategy = strategy)
 
-test <- mvmt(wolf_test, id = id, time = timestamp, x = x, y = y,
+test <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y,
              crs = 3035)
 
 # 2. Calculate centroids
@@ -521,7 +520,7 @@ segmented <- nsd_test |>
 metrics <- c("slope", "r_squared", "rolling_var",
              "volatility", "reversal_rate", "autocorrelation")
 
-results <- classify(nsd_train, segmented,
+results <- classify(unknown_data = segmented, profiles = nsd_train,
                     metrics = metrics,
                     bootstrap = "double", n_boot = 1000)
 

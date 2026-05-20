@@ -4,19 +4,20 @@
 #' Classifies movement segments using profile-based distance approach.
 #' Supports bootstrap confidence intervals.
 #'
-#' @param test_data An mvmt object (test data, after breakpoints())
-#' @param training_data An mvmt object (training data, after nsd())
+#' @param unknown_data An mvmt object (unknown data, after breakpoints())
+#' @param profiles An mvmt object (reference profiles, after nsd())
 #' @param id Character vector. Animal ID(s) to classify.
-#'   If NULL (default), classifies all animals in test_data.
+#'   If NULL (default), classifies all animals in unknown_data.
 #' @param metrics Character vector of metrics to use. Default: all available.
 #' @param bootstrap Bootstrap method:
 #'   \itemize{
 #'     \item NULL - no bootstrap (fast, no CI)
-#'     \item "single" - bootstrap training data only
+#'     \item "single" - bootstrap reference profiles only
 #'     \item "double" - nested bootstrap (n_boot × n_boot iterations)
 #'   }
 #' @param n_boot Number of bootstrap iterations (default: 100).
 #'   For "double" bootstrap, used for both outer and inner loops.
+#' @param automatic Logical. If TRUE (default), automatically assigns the most probable class and calculates credibility.
 #' @param verbose Print progress? (default: TRUE)
 #'
 #' @return A tibble with classification results per segment, including 'id' column.
@@ -35,47 +36,48 @@
 #'
 #' @examples
 #' # Classify ALL animals without bootstrap
-#' classify(test_data, training_data, bootstrap = NULL)
+#' classify(unknown_data, profiles, bootstrap = NULL)
 #'
 #' # Classify specific animal with bootstrap
-#' classify(test_data, training_data, id = "CZE01", bootstrap = "single", n_boot = 1000)
+#' classify(unknown_data, profiles, id = "CZE01", bootstrap = "single", n_boot = 1000)
 #'
 #' @export
-classify <- function(test_data,
-                     training_data,
+classify <- function(unknown_data,
+                     profiles,
                      id = NULL,
                      metrics = NULL,
                      bootstrap = "single",
                      n_boot = 100,
+                     automatic = TRUE,
                      verbose = TRUE) {
 
   # ═══════════════════════════════════════════════════════════════════════════
   # VALIDATION
   # ═══════════════════════════════════════════════════════════════════════════
 
-  if (!inherits(test_data, "mvmt")) {
-    stop("test_data must be mvmt object.", call. = FALSE)
+  if (!inherits(unknown_data, "mvmt")) {
+    stop("unknown_data must be mvmt object.", call. = FALSE)
   }
 
-  if (!inherits(training_data, "mvmt")) {
-    stop("training_data must be mvmt object.", call. = FALSE)
+  if (!inherits(profiles, "mvmt")) {
+    stop("profiles must be mvmt object.", call. = FALSE)
   }
 
-  if (!isTRUE(attr(training_data, "training"))) {
-    stop("training_data must be training data (training = TRUE).", call. = FALSE)
+  if (!isTRUE(attr(profiles, "training"))) {
+    stop("profiles must be training data (training = TRUE).", call. = FALSE)
   }
 
   # Check that both have nsd calculated
-  if (!attr(test_data, "stage") %in% c("nsd", "segmented", "classified")) {
-    stop("test_data: run nsd() first. Current stage: ", attr(test_data, "stage"), call. = FALSE)
+  if (!attr(unknown_data, "stage") %in% c("nsd", "segmented", "classified")) {
+    stop("unknown_data: run nsd() first. Current stage: ", attr(unknown_data, "stage"), call. = FALSE)
   }
 
-  if (!attr(training_data, "stage") %in% c("nsd", "segmented", "classified")) {
-    stop("training_data: run nsd() first. Current stage: ", attr(training_data, "stage"), call. = FALSE)
+  if (!attr(profiles, "stage") %in% c("nsd", "segmented", "classified")) {
+    stop("profiles: run nsd() first. Current stage: ", attr(profiles, "stage"), call. = FALSE)
   }
 
   # Handle IDs to process
-  available_ids <- setdiff(names(test_data), ".summary")
+  available_ids <- setdiff(names(unknown_data), ".summary")
 
   if (is.null(id)) {
     ids_to_process <- available_ids
@@ -83,7 +85,7 @@ classify <- function(test_data,
     # Validate provided IDs
     missing_ids <- setdiff(id, available_ids)
     if (length(missing_ids) > 0) {
-      stop("ID(s) not found in test_data: ", paste(missing_ids, collapse = ", "), call. = FALSE)
+      stop("ID(s) not found in unknown_data: ", paste(missing_ids, collapse = ", "), call. = FALSE)
     }
     ids_to_process <- unique(id)
   }
@@ -93,7 +95,7 @@ classify <- function(test_data,
   }
 
   # Check segments exist for at least the first animal (fast check)
-  first_animal <- test_data[[ids_to_process[1]]]
+  first_animal <- unknown_data[[ids_to_process[1]]]
   if (!"segment" %in% names(first_animal)) {
     stop("No segments found. Run breakpoints() first.", call. = FALSE)
   }
@@ -118,18 +120,18 @@ classify <- function(test_data,
   }
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # GET DATA & PREPARE TRAINING (Done ONCE for all animals)
+  # GET DATA & PREPARE PROFILES (Done ONCE for all animals)
   # ═══════════════════════════════════════════════════════════════════════════
 
-  # Get training data with behavior
-  training_full <- mvmt_data(training_data)
+  # Get training data with strategy
+  profiles_full <- mvmt_data(profiles)
 
-  # Get unique behaviors (as character, not factor)
-  behaviors <- as.character(unique(training_full$behavior))
+  # Get unique strategies (as character, not factor)
+  strategies <- as.character(unique(profiles_full$strategy))
 
   if (verbose) {
     cat("Processing", length(ids_to_process), "animal(s)\n")
-    cat("Behaviors:", paste(behaviors, collapse = ", "), "\n")
+    cat("Strategies:", paste(strategies, collapse = ", "), "\n")
     cat("Metrics:", paste(metrics, collapse = ", "), "\n")
     if (is.null(bootstrap)) {
       cat("Bootstrap: none\n")
@@ -141,35 +143,35 @@ classify <- function(test_data,
     cat("------------------------------------------------\n")
   }
 
-  # PREPARE TRAINING METRICS
-  segment_ids <- unique(training_full$segment_id)
+  # PREPARE PROFILE METRICS
+  segment_ids <- unique(profiles_full$segment_id)
 
   training_metrics_list <- lapply(segment_ids, function(sid) {
-    seg <- training_full[training_full$segment_id == sid, ]
+    seg <- profiles_full[profiles_full$segment_id == sid, ]
     seg_metrics <- calculate_metrics_internal(seg, metrics)
     seg_metrics$segment_id <- sid
-    seg_metrics$behavior <- as.character(seg$behavior[1])
+    seg_metrics$strategy <- as.character(seg$strategy[1])
     seg_metrics
   })
   training_metrics_df <- dplyr::bind_rows(training_metrics_list)
 
   # Calculate ORIGINAL profiles (for SD fallback)
-  original_profiles <- lapply(behaviors, function(beh) {
-    beh_data <- training_metrics_df[training_metrics_df$behavior == beh, metrics, drop = FALSE]
+  original_profiles <- lapply(strategies, function(strat) {
+    strat_data <- training_metrics_df[training_metrics_df$strategy == strat, metrics, drop = FALSE]
     list(
-      mean = colMeans(beh_data, na.rm = TRUE),
-      sd = apply(beh_data, 2, sd, na.rm = TRUE)
+      mean = colMeans(strat_data, na.rm = TRUE),
+      sd = apply(strat_data, 2, sd, na.rm = TRUE)
     )
   })
-  names(original_profiles) <- behaviors
+  names(original_profiles) <- strategies
 
   # HELPER FUNCTION: calculate distances for one bootstrap sample
-  calc_boot_distances <- function(test_vector) {
-    sapply(behaviors, function(beh) {
-      beh_metrics <- training_metrics_df[training_metrics_df$behavior == beh, ]
-      n_segs <- nrow(beh_metrics)
+  calc_boot_distances <- function(unknown_vector) {
+    sapply(strategies, function(strat) {
+      strat_metrics <- training_metrics_df[training_metrics_df$strategy == strat, ]
+      n_segs <- nrow(strat_metrics)
       boot_idx <- sample(1:n_segs, n_segs, replace = TRUE)
-      boot_sample <- beh_metrics[boot_idx, metrics, drop = FALSE]
+      boot_sample <- strat_metrics[boot_idx, metrics, drop = FALSE]
 
       boot_mean <- colMeans(boot_sample, na.rm = TRUE)
       boot_sd <- apply(boot_sample, 2, sd, na.rm = TRUE)
@@ -177,11 +179,11 @@ classify <- function(test_data,
       # Handle zero SD - use ORIGINAL profile SD as fallback
       zero_sd <- boot_sd == 0 | is.na(boot_sd)
       if (any(zero_sd)) {
-        boot_sd[zero_sd] <- original_profiles[[beh]]$sd[zero_sd]
+        boot_sd[zero_sd] <- original_profiles[[strat]]$sd[zero_sd]
       }
       boot_sd[boot_sd == 0 | is.na(boot_sd)] <- 1e-9
 
-      z_scores <- abs((test_vector - boot_mean) / boot_sd)
+      z_scores <- abs((unknown_vector - boot_mean) / boot_sd)
       z_scores[!is.finite(z_scores)] <- 100
       mean(z_scores, na.rm = TRUE)
     })
@@ -193,7 +195,7 @@ classify <- function(test_data,
 
   all_animals_results <- lapply(ids_to_process, function(current_id) {
 
-    animal_data <- test_data[[current_id]]
+    animal_data <- unknown_data[[current_id]]
     segments <- unique(animal_data$segment)
 
     if (verbose) {
@@ -221,10 +223,12 @@ classify <- function(test_data,
         result_row <- tibble::tibble(
           segment = seg,
           t_start = t_start,
-          t_end = t_end
+          t_end = t_end,
+          class = NA_character_,
+          credibility = NA_character_
         )
-        for (beh in behaviors) {
-          result_row[[beh]] <- NA_character_
+        for (strat in strategies) {
+          result_row[[strat]] <- NA_character_
         }
         return(result_row)
       }
@@ -235,14 +239,14 @@ classify <- function(test_data,
 
       if (is.null(bootstrap)) {
 
-        # Calculate profiles from training data
-        profiles <- profiles_internal(training_full, metrics)
+        # Calculate profiles from reference data
+        profiles_computed <- profiles_internal(profiles_full, metrics)
 
-        # Calculate metrics for test segment
+        # Calculate metrics for unknown segment
         seg_metrics <- calculate_metrics_internal(seg_data, metrics)
 
         # Classify using Z-score distance
-        result <- classify_zscore(seg_metrics, profiles, behaviors)
+        result <- classify_zscore(seg_metrics, profiles_computed, strategies)
 
         if (verbose) cat("  ->", result$classification, "\n")
 
@@ -254,24 +258,26 @@ classify <- function(test_data,
         result_row <- tibble::tibble(
           segment = seg,
           t_start = t_start,
-          t_end = t_end
+          t_end = t_end,
+          class = if (automatic) result$classification else NA_character_,
+          credibility = NA_character_
         )
-        for (beh in behaviors) {
-          result_row[[beh]] <- sprintf("%.1f%%", result$probabilities[beh] * 100)
+        for (strat in strategies) {
+          result_row[[strat]] <- sprintf("%.1f%%", result$probabilities[strat] * 100)
         }
         return(result_row)
       }
 
       # ═══════════════════════════════════════════════════════════════════════
-      # SINGLE BOOTSTRAP: only resample training data
+      # SINGLE BOOTSTRAP: only resample reference data
       # ═══════════════════════════════════════════════════════════════════════
 
       if (bootstrap == "single") {
 
-        # Calculate metrics for test segment ONCE (fixed)
-        test_metrics <- calculate_metrics_internal(seg_data, metrics)
-        test_vector <- as.numeric(test_metrics[1, ])
-        names(test_vector) <- names(test_metrics)
+        # Calculate metrics for unknown segment ONCE (fixed)
+        unknown_metrics <- calculate_metrics_internal(seg_data, metrics)
+        unknown_vector <- as.numeric(unknown_metrics[1, ])
+        names(unknown_vector) <- names(unknown_metrics)
 
         # Progress bar
         if (verbose) {
@@ -281,8 +287,8 @@ classify <- function(test_data,
         boot_results <- lapply(1:n_boot, function(i) {
           if (verbose) setTxtProgressBar(pb, i)
 
-          distances <- calc_boot_distances(test_vector)
-          names(distances) <- behaviors
+          distances <- calc_boot_distances(unknown_vector)
+          names(distances) <- strategies
 
           # Softmax transformation (temperature = 1.0)
           exp_neg_dist <- exp(-distances)
@@ -296,7 +302,7 @@ classify <- function(test_data,
         }
 
         # ═══════════════════════════════════════════════════════════════════════
-        # DOUBLE BOOTSTRAP: nested loops (test × training)
+        # DOUBLE BOOTSTRAP: nested loops (unknown × reference)
         # ═══════════════════════════════════════════════════════════════════════
 
       } else {
@@ -309,21 +315,21 @@ classify <- function(test_data,
         boot_results <- lapply(1:n_boot, function(outer_i) {
           if (verbose) setTxtProgressBar(pb, outer_i)
 
-          # Resample test segment
-          test_resampled <- seg_data[sample(nrow(seg_data), replace = TRUE), ]
-          test_metrics_boot <- calculate_metrics_internal(test_resampled, metrics)
-          test_vector_boot <- as.numeric(test_metrics_boot[1, ])
-          names(test_vector_boot) <- names(test_metrics_boot)
+          # Resample unknown segment
+          unknown_resampled <- seg_data[sample(nrow(seg_data), replace = TRUE), ]
+          unknown_metrics_boot <- calculate_metrics_internal(unknown_resampled, metrics)
+          unknown_vector_boot <- as.numeric(unknown_metrics_boot[1, ])
+          names(unknown_vector_boot) <- names(unknown_metrics_boot)
 
-          # Inner loop: resample training n_boot times
+          # Inner loop: resample reference n_boot times
           inner_distances <- lapply(1:n_boot, function(inner_i) {
-            calc_boot_distances(test_vector_boot)
+            calc_boot_distances(unknown_vector_boot)
           })
 
           # Average distances across inner loop
           inner_matrix <- do.call(rbind, inner_distances)
           mean_distances <- colMeans(inner_matrix)
-          names(mean_distances) <- behaviors
+          names(mean_distances) <- strategies
 
           # Softmax on MEAN distances
           exp_neg_dist <- exp(-mean_distances)
@@ -341,11 +347,11 @@ classify <- function(test_data,
       # SUMMARIZE BOOTSTRAP RESULTS
       # ═══════════════════════════════════════════════════════════════════════
 
-      # Convert to matrix: rows = iterations, cols = behaviors
+      # Convert to matrix: rows = iterations, cols = strategies
       prob_matrix <- do.call(rbind, boot_results)
-      colnames(prob_matrix) <- behaviors
+      colnames(prob_matrix) <- strategies
 
-      # Calculate mean and 95% CI for each behavior
+      # Calculate mean and 95% CI for each strategy
       prob_means <- colMeans(prob_matrix, na.rm = TRUE) * 100
       prob_lower <- apply(prob_matrix, 2, quantile, probs = 0.025, na.rm = TRUE) * 100
       prob_upper <- apply(prob_matrix, 2, quantile, probs = 0.975, na.rm = TRUE) * 100
@@ -357,6 +363,49 @@ classify <- function(test_data,
         cat("  ->", final_class, "(", round(prob_means[final_class], 1), "%)\n")
       }
 
+      # Evaluate credibility
+      if (automatic) {
+        c_mean <- prob_means[final_class]
+        c_lower <- prob_lower[final_class]
+        c_upper <- prob_upper[final_class]
+        
+        other_classes <- setdiff(strategies, final_class)
+        
+        n_mean_threats <- 0
+        has_overlap <- FALSE
+        
+        for (strat in other_classes) {
+          x_mean <- prob_means[strat]
+          x_lower <- prob_lower[strat]
+          x_upper <- prob_upper[strat]
+          
+          # Check overlap
+          if (c_lower <= x_upper && c_upper >= x_lower) {
+            has_overlap <- TRUE
+            
+            # Check mean threat
+            if (c_mean <= x_upper || x_mean >= c_lower) {
+              n_mean_threats <- n_mean_threats + 1
+            }
+          }
+        }
+        
+        if (!has_overlap) {
+          credibility <- "High"
+        } else if (n_mean_threats == 0) {
+          credibility <- "Medium"
+        } else if (n_mean_threats == 1) {
+          credibility <- "Low"
+        } else {
+          credibility <- "Unclear"
+        }
+        
+        final_class_out <- final_class
+      } else {
+        final_class_out <- NA_character_
+        credibility <- NA_character_
+      }
+
       # Get time range for segment (date only)
       t_start <- as.Date(min(seg_data$timestamp, na.rm = TRUE))
       t_end <- as.Date(max(seg_data$timestamp, na.rm = TRUE))
@@ -365,13 +414,15 @@ classify <- function(test_data,
       result_row <- tibble::tibble(
         segment = seg,
         t_start = t_start,
-        t_end = t_end
+        t_end = t_end,
+        class = final_class_out,
+        credibility = credibility
       )
-      for (beh in behaviors) {
-        result_row[[beh]] <- sprintf("%.1f%% [%.1f%%, %.1f%%]",
-                                     prob_means[beh],
-                                     prob_lower[beh],
-                                     prob_upper[beh]
+      for (strat in strategies) {
+        result_row[[strat]] <- sprintf("%.1f%% [%.1f%%, %.1f%%]",
+                                     prob_means[strat],
+                                     prob_lower[strat],
+                                     prob_upper[strat]
         )
       }
       result_row
@@ -498,14 +549,14 @@ calculate_metrics_internal <- function(data, metrics) {
 
 #' Classify using Z-score distance
 #' @noRd
-classify_zscore <- function(segment_metrics, profiles, behaviors) {
+classify_zscore <- function(segment_metrics, profiles, strategies) {
 
   metric_vector <- as.numeric(segment_metrics[1, ])
   names(metric_vector) <- names(segment_metrics)
 
-  # Calculate Z-score distance for each behavior
-  distances <- sapply(behaviors, function(beh) {
-    profile <- profiles[[beh]]
+  # Calculate Z-score distance for each strategy
+  distances <- sapply(strategies, function(strat) {
+    profile <- profiles[[strat]]
 
     z_scores <- abs((metric_vector - profile$mean) / profile$sd)
     z_scores[!is.finite(z_scores)] <- 1000  # Handle division by zero
@@ -513,7 +564,7 @@ classify_zscore <- function(segment_metrics, profiles, behaviors) {
     mean(z_scores, na.rm = TRUE)
   })
 
-  names(distances) <- behaviors
+  names(distances) <- strategies
 
   # Classification = minimum distance
   classification <- names(which.min(distances))

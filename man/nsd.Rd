@@ -22,7 +22,7 @@ An mvmt object with stage = "nsd" and nsd column added
 }
 \description{
 Calculates NSD from the first position for each animal.
-For training data, NSD is calculated from the first position of
+For reference data, NSD is calculated from the first position of
 the entire animal trajectory (not per segment).
 Supports both 2D (x, y) and 3D (x, y, z) calculations.
 }
@@ -33,7 +33,7 @@ NSD is calculated as squared Euclidean distance from the first position:
 \item 3D: NSD = (x - x₀)² + (y - y₀)² + (z - z₀)²
 }
 
-For training data with multiple segments per animal, NSD and t_days
+For reference data with multiple segments per animal, NSD and t_days
 are calculated from the first position of the first segment (continuous).
 
 Units depend on input CRS:

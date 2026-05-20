@@ -16,7 +16,7 @@ breakpoints(
 )
 }
 \arguments{
-\item{data}{An mvmt object (after nsd(), must be test data)}
+\item{data}{An mvmt object (after nsd(), must be unknown data)}
 
 \item{id}{Character. Animal ID to process. Required.}
 
@@ -40,15 +40,15 @@ Also includes breakpoints attribute.
 }
 \description{
 Detects breakpoints in Net Squared Displacement using grid search
-with piecewise linear regression. Only works on test data.
+with piecewise linear regression. Only works on unknown data.
 }
 \details{
 The function uses AIC to select the best breakpoint positions.
 For each candidate breakpoint combination, it fits piecewise linear
 models and selects the combination with lowest AIC.
 
-This function only works on test data. Training data already has
-defined behavioral segments.
+This function only works on unknown data. Reference data already has
+defined movement strategy segments.
 }
 \examples{
 # No breakpoints (single segment)

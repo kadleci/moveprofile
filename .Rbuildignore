@@ -1,5 +1,11 @@
-^mvmtclass\.Rproj$
+^moveprofile\.Rproj$
 ^\.Rproj\.user$
 ^LICENSE\.md$
 ^README\.Rmd$
 ^data-raw$
+^Matteo$
+^testing\.R$
+^wokrflow_test\.R$
+^\.github$
+^doc$
+^Meta$

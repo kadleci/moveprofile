@@ -12,7 +12,7 @@ mvmt(
   y = y,
   crs = 4326,
   training = FALSE,
-  behavior = NULL
+  strategy = NULL
 )
 }
 \arguments{
@@ -28,10 +28,10 @@ mvmt(
 
 \item{crs}{Coordinate reference system. EPSG code (default: 4326 for WGS84)}
 
-\item{training}{Logical. Is this training data with known behavioral
-classifications? (default: FALSE)}
+\item{training}{Logical. Is this training data with known movement
+strategies? (default: FALSE)}
 
-\item{behavior}{Column containing behavioral classifications (unquoted).
+\item{strategy}{Column containing movement strategies (unquoted).
 Required when training = TRUE}
 }
 \value{
@@ -47,7 +47,7 @@ wolf <- mvmt(gps_data, id = animal_id, time = timestamp, x = lon, y = lat)
 wolf$CZE01
 
 # Training data
-wolf_train <- mvmt(labeled_data, training = TRUE, behavior = strategy)
+wolf_train <- mvmt(labeled_data, training = TRUE, strategy = strategy)
 wolf_train$AUT01_seg1
 
 }

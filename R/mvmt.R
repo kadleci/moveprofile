@@ -10,9 +10,9 @@
 #' @param x Column containing x/longitude coordinates (unquoted)
 #' @param y Column containing y/latitude coordinates (unquoted)
 #' @param crs Coordinate reference system. EPSG code (default: 4326 for WGS84)
-#' @param training Logical. Is this training data with known behavioral
-#'   classifications? (default: FALSE)
-#' @param behavior Column containing behavioral classifications (unquoted).
+#' @param training Logical. Is this training data with known movement
+#'   strategies? (default: FALSE)
+#' @param strategy Column containing movement strategies (unquoted).
 #'   Required when training = TRUE
 #'
 #' @return An object of class "mvmt" with GPS data accessible via `$id` syntax.
@@ -23,7 +23,7 @@
 #' wolf$CZE01
 #'
 #' # Training data
-#' wolf_train <- mvmt(labeled_data, training = TRUE, behavior = strategy)
+#' wolf_train <- mvmt(labeled_data, training = TRUE, strategy = strategy)
 #' wolf_train$AUT01_seg1
 #'
 #' @export
@@ -34,7 +34,7 @@ mvmt <- function(data,
                  y = y,
                  crs = 4326,
                  training = FALSE,
-                 behavior = NULL) {
+                 strategy = NULL) {
 
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -46,9 +46,9 @@ mvmt <- function(data,
   x_col <- rlang::as_name(rlang::enquo(x))
   y_col <- rlang::as_name(rlang::enquo(y))
 
-  behavior_quo <- rlang::enquo(behavior)
-  behavior_col <- if (!rlang::quo_is_null(behavior_quo)) {
-    rlang::as_name(behavior_quo)
+  strategy_quo <- rlang::enquo(strategy)
+  strategy_col <- if (!rlang::quo_is_null(strategy_quo)) {
+    rlang::as_name(strategy_quo)
   } else {
     NULL
   }
@@ -73,12 +73,12 @@ mvmt <- function(data,
          "\nAvailable: ", paste(names(data), collapse = ", "), call. = FALSE)
   }
 
-  if (training && is.null(behavior_col)) {
-    stop("For training data, specify 'behavior' column.", call. = FALSE)
+  if (training && is.null(strategy_col)) {
+    stop("For training data, specify 'strategy' column.", call. = FALSE)
   }
 
-  if (!is.null(behavior_col) && !behavior_col %in% names(data)) {
-    stop("Behavior column '", behavior_col, "' not found.", call. = FALSE)
+  if (!is.null(strategy_col) && !strategy_col %in% names(data)) {
+    stop("Strategy column '", strategy_col, "' not found.", call. = FALSE)
   }
 
 
@@ -88,14 +88,14 @@ mvmt <- function(data,
 
   data <- tibble::as_tibble(data)
 
-  if (training && !is.null(behavior_col)) {
+  if (training && !is.null(strategy_col)) {
     data <- data |>
       dplyr::select(
         id = dplyr::all_of(id_col),
         timestamp = dplyr::all_of(time_col),
         x = dplyr::all_of(x_col),
         y = dplyr::all_of(y_col),
-        behavior = dplyr::all_of(behavior_col)
+        strategy = dplyr::all_of(strategy_col)
       )
   } else {
     data <- data |>
@@ -126,7 +126,7 @@ mvmt <- function(data,
   data$id <- as.character(data$id)
 
   if (training) {
-    data$behavior <- factor(data$behavior)
+    data$strategy <- factor(data$strategy)
   }
 
 
@@ -171,8 +171,8 @@ mvmt <- function(data,
       dplyr::arrange(id, timestamp) |>
       dplyr::group_by(id) |>
       dplyr::mutate(
-        behavior_change = c(FALSE, behavior[-1] != behavior[-dplyr::n()]),
-        segment_num = cumsum(behavior_change) + 1
+        strategy_change = c(FALSE, strategy[-1] != strategy[-dplyr::n()]),
+        segment_num = cumsum(strategy_change) + 1
       ) |>
       dplyr::ungroup() |>
       dplyr::mutate(
@@ -180,7 +180,7 @@ mvmt <- function(data,
       )
 
     summary_tbl <- data |>
-      dplyr::group_by(segment_id, id, behavior) |>
+      dplyr::group_by(segment_id, id, strategy) |>
       dplyr::summarise(
         from = as.Date(min(timestamp)),
         to = as.Date(max(timestamp)),
@@ -188,7 +188,7 @@ mvmt <- function(data,
         data = list(dplyr::pick(timestamp, x, y, t_days)),
         .groups = "drop"
       ) |>
-      dplyr::select(segment_id, id, from, to, n, behavior, data)
+      dplyr::select(segment_id, id, from, to, n, strategy, data)
 
     # Named list for $ access
     ids_list <- setNames(summary_tbl$data, summary_tbl$segment_id)
@@ -224,7 +224,7 @@ mvmt <- function(data,
     class = "mvmt",
     crs = crs,
     training = training,
-    behaviors = if (training) levels(data$behavior) else NULL,
+    strategies = if (training) levels(data$strategy) else NULL,
     stage = "raw",
     created = Sys.time()
   )
@@ -246,7 +246,7 @@ print.mvmt <- function(x, n = 10, ...) {
   cat("Stage:", attr(x, "stage"), "| CRS:", attr(x, "crs"), "\n")
 
   if (isTRUE(attr(x, "training"))) {
-    cat("Behaviors:", paste(attr(x, "behaviors"), collapse = ", "), "\n")
+    cat("Strategies:", paste(attr(x, "strategies"), collapse = ", "), "\n")
   }
 
   # Show interval if centroids stage
@@ -289,10 +289,10 @@ summary.mvmt <- function(object, ...) {
   cat("Stage:", attr(object, "stage"), "\n")
 
   if (isTRUE(attr(object, "training"))) {
-    cat("\nPer behavior:\n")
+    cat("\nPer strategy:\n")
 
-    behavior_summary <- summary_tbl |>
-      dplyr::group_by(behavior) |>
+    strategy_summary <- summary_tbl |>
+      dplyr::group_by(strategy) |>
       dplyr::summarise(
         n_segments = dplyr::n(),
         n_animals = dplyr::n_distinct(id),
@@ -300,7 +300,7 @@ summary.mvmt <- function(object, ...) {
         .groups = "drop"
       )
 
-    print(behavior_summary)
+    print(strategy_summary)
   }
 
   invisible(object)
@@ -325,7 +325,7 @@ mvmt_data <- function(x) {
 
   if (isTRUE(attr(x, "training"))) {
     summary_tbl |>
-      dplyr::select(segment_id, id, behavior, data) |>
+      dplyr::select(segment_id, id, strategy, data) |>
       tidyr::unnest(data)
   } else {
     summary_tbl |>

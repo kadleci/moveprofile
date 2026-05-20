@@ -35,20 +35,20 @@ devtools::install_github("kadleci/moveprofile")
 library(moveprofile)
 
 # Create mvmt objects
-train <- mvmt(training_data, id = id, time = timestamp, x = x, y = y,
-              training = TRUE, behavior = behavior)
-test <- mvmt(test_data, id = id, time = timestamp, x = x, y = y)
+profiles_data <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
+              training = TRUE, strategy = strategy)
+unknown <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y)
 
 # Calculate NSD
-nsd_train <- train |> centroids() |> nsd()
-nsd_test <- test |> centroids() |> nsd()
+nsd_profiles <- profiles_data |> centroids() |> nsd()
+nsd_unknown <- unknown |> centroids() |> nsd()
 
 # Interactive segmentation
-plot_interactive(nsd_test, id = "animal1")
-segmented <- nsd_test |> breakpoints(id = "animal1")
+plot_interactive(nsd_unknown, id = "animal1")
+segmented <- nsd_unknown |> breakpoints(id = "animal1")
 
 # Classification with bootstrap CI
-results <- classify(segmented, nsd_train, bootstrap = "single", n_boot = 1000)
+results <- classify(profiles = nsd_profiles, unknown_data = segmented, bootstrap = "single", n_boot = 1000)
 
 # Review and assign final classification
 final <- review(results)

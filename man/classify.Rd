@@ -5,34 +5,37 @@
 \title{Classify movement segments}
 \usage{
 classify(
-  test_data,
-  training_data,
+  unknown_data,
+  profiles,
   id = NULL,
   metrics = NULL,
   bootstrap = "single",
   n_boot = 100,
+  automatic = TRUE,
   verbose = TRUE
 )
 }
 \arguments{
-\item{test_data}{An mvmt object (test data, after breakpoints())}
+\item{unknown_data}{An mvmt object (unknown data, after breakpoints())}
 
-\item{training_data}{An mvmt object (training data, after nsd())}
+\item{profiles}{An mvmt object (reference profiles, after nsd())}
 
 \item{id}{Character vector. Animal ID(s) to classify.
-If NULL (default), classifies all animals in test_data.}
+If NULL (default), classifies all animals in unknown_data.}
 
 \item{metrics}{Character vector of metrics to use. Default: all available.}
 
 \item{bootstrap}{Bootstrap method:
 \itemize{
 \item NULL - no bootstrap (fast, no CI)
-\item "single" - bootstrap training data only
+\item "single" - bootstrap reference profiles only
 \item "double" - nested bootstrap (n_boot × n_boot iterations)
 }}
 
 \item{n_boot}{Number of bootstrap iterations (default: 100).
 For "double" bootstrap, used for both outer and inner loops.}
+
+\item{automatic}{Logical. If TRUE (default), automatically assigns the most probable class and calculates credibility.}
 
 \item{verbose}{Print progress? (default: TRUE)}
 }
@@ -57,9 +60,9 @@ Available metrics (NSD-based):
 }
 \examples{
 # Classify ALL animals without bootstrap
-classify(test_data, training_data, bootstrap = NULL)
+classify(unknown_data, profiles, bootstrap = NULL)
 
 # Classify specific animal with bootstrap
-classify(test_data, training_data, id = "CZE01", bootstrap = "single", n_boot = 1000)
+classify(unknown_data, profiles, id = "CZE01", bootstrap = "single", n_boot = 1000)
 
 }

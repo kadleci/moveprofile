@@ -2,7 +2,7 @@
 #'
 #' @description
 #' Calculates NSD from the first position for each animal.
-#' For training data, NSD is calculated from the first position of
+#' For reference data, NSD is calculated from the first position of
 #' the entire animal trajectory (not per segment).
 #' Supports both 2D (x, y) and 3D (x, y, z) calculations.
 #'
@@ -23,7 +23,7 @@
 #'   \item 3D: NSD = (x - x₀)² + (y - y₀)² + (z - z₀)²
 #' }
 #'
-#' For training data with multiple segments per animal, NSD and t_days
+#' For reference data with multiple segments per animal, NSD and t_days
 #' are calculated from the first position of the first segment (continuous).
 #'
 #' Units depend on input CRS:
@@ -68,7 +68,7 @@ nsd <- function(data, z = NULL, type = "2D") {
   # Get summary table
   summary_tbl <- data$.summary
 
-  # For training data, calculate reference points per animal (not segment)
+  # For reference data, calculate reference points per animal (not segment)
   if (isTRUE(attr(data, "training"))) {
     # Get unique animal IDs
     animal_ids <- unique(summary_tbl$id)
@@ -118,7 +118,7 @@ nsd <- function(data, z = NULL, type = "2D") {
       gps_data
     })
   } else {
-    # Test data - process each animal independently
+    # Unknown data - process each animal independently
     new_data_list <- lapply(seq_len(nrow(summary_tbl)), function(i) {
       row_id <- summary_tbl$id[i]
       gps_data <- data[[row_id]]

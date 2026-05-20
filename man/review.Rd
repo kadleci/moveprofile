@@ -4,12 +4,12 @@
 \alias{review}
 \title{Interactive review of classification results}
 \usage{
-review(results, behaviors = NULL)
+review(results, strategies = NULL)
 }
 \arguments{
 \item{results}{A tibble from classify()}
 
-\item{behaviors}{Character vector of available behaviors.
+\item{behaviors}{Character vector of available strategies.
 If NULL, extracted from column names.}
 }
 \value{
@@ -20,7 +20,7 @@ Interactively review and confirm/modify classification results.
 Displays each segment with probabilities and allows manual assignment.
 }
 \examples{
-results <- classify(test_data, training_data, id = "CZE01")
+results <- classify(unknown_data, profiles, id = "CZE01")
 final <- review(results)
 
 }

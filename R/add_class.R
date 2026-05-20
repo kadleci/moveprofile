@@ -13,11 +13,13 @@
 #' @return An mvmt object with added 'classification' column
 #'
 #' @examples
-#' results <- classify(segmented, training, id = "CZE01")
+#' \dontrun{
+#' results <- classify(segmented, profiles_data, id = "CZE01")
 #' classified <- add_class(segmented, results)
 #'
 #' # Still mvmt object - can use plot, convert to amt, etc.
 #' plot(classified, id = "CZE01")
+#' }
 #'
 #' @export
 add_class <- function(data, results, class_column = "auto") {
@@ -30,7 +32,7 @@ add_class <- function(data, results, class_column = "auto") {
 
   # Determine classification column
   skip_cols <- c("id", "segment", "t_start", "t_end", "final_class")
-  behavior_cols <- setdiff(names(results), skip_cols)
+  strategy_cols <- setdiff(names(results), skip_cols)
 
   if (class_column == "auto") {
     if ("final_class" %in% names(results) && any(!is.na(results$final_class))) {
@@ -54,9 +56,9 @@ add_class <- function(data, results, class_column = "auto") {
     }
 
     classifications <- apply(results, 1, function(row) {
-      probs <- sapply(behavior_cols, function(b) parse_prob(row[[b]]))
+      probs <- sapply(strategy_cols, function(b) parse_prob(row[[b]]))
       if (all(probs == 0)) return(NA_character_)
-      behavior_cols[which.max(probs)]
+      strategy_cols[which.max(probs)]
     })
 
     class_lookup <- data.frame(

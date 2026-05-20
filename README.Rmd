@@ -37,8 +37,8 @@ devtools::install_github("kadleci/moveprofile")
 ```{r example}
 library(moveprofile)
 
-data("wolf_test", package = "moveprofile")
-wolf <- mvmt(wolf_test, id = id, time = timestamp, x = x, y = y, crs = 3035)
+data("wolf_unknown", package = "moveprofile")
+wolf <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y, crs = 3035)
 wolf |> centroids() |> nsd()
 ```
 

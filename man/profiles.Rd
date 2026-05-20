@@ -2,21 +2,21 @@
 % Please edit documentation in R/profiles.R
 \name{profiles}
 \alias{profiles}
-\title{Calculate behavior profiles from training data}
+\title{Calculate movement strategy profiles from reference training data}
 \usage{
 profiles(data, metrics = NULL)
 }
 \arguments{
-\item{data}{An mvmt object (training data, after nsd())}
+\item{data}{An mvmt object (reference data, after nsd())}
 
 \item{metrics}{Character vector of metrics to use. Default: all available.}
 }
 \value{
-A tibble with profiles (mean, sd for each behavior and metric)
+A tibble with profiles (mean, sd for each strategy and metric)
 }
 \description{
-Calculates mean and standard deviation of metrics for each behavior
-from training data. Used as reference for classification.
+Calculates mean and standard deviation of metrics for each strategy
+from reference training data. Used as reference for classification.
 }
 \details{
 Available metrics (NSD-based):
@@ -31,7 +31,7 @@ Available metrics (NSD-based):
 }
 }
 \examples{
-profiles(training_data)
-profiles(training_data, metrics = c("slope", "volatility", "nsd_cv"))
+profiles(reference_data)
+profiles(reference_data, metrics = c("slope", "volatility", "nsd_cv"))
 
 }

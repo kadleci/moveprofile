@@ -25,11 +25,12 @@ Joins classification results back to the original GPS/NSD data,
 adding a 'classification' column to each point.
 }
 \examples{
-results <- classify(segmented, training, id = "CZE01")
+\dontrun{
+results <- classify(segmented, profiles_data, id = "CZE01")
 classified <- add_class(segmented, results)
 
 # Still mvmt object - can use plot, convert to amt, etc.
-plot(classified, id = "CZE01", color_by = "classification")
-track <- mvmt_to_amt(classified, id = "CZE01")
+plot(classified, id = "CZE01")
+}
 
 }

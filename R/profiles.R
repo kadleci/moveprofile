@@ -1,13 +1,13 @@
-#' Calculate behavior profiles from training data
+#' Calculate movement strategy profiles from reference training data
 #'
 #' @description
-#' Calculates mean and standard deviation of metrics for each behavior
-#' from training data. Used as reference for classification.
+#' Calculates mean and standard deviation of metrics for each strategy
+#' from reference training data. Used as reference for classification.
 #'
-#' @param data An mvmt object (training data, after nsd())
+#' @param data An mvmt object (reference data, after nsd())
 #' @param metrics Character vector of metrics to use. Default: all available.
 #'
-#' @return A tibble with profiles (mean, sd for each behavior and metric)
+#' @return A tibble with profiles (mean, sd for each strategy and metric)
 #'
 #' @details
 #' Available metrics (NSD-based):
@@ -22,8 +22,8 @@
 #' }
 #'
 #' @examples
-#' profiles(training_data)
-#' profiles(training_data, metrics = c("slope", "volatility", "nsd_cv"))
+#' profiles(reference_data)
+#' profiles(reference_data, metrics = c("slope", "volatility", "nsd_cv"))
 #'
 #' @export
 profiles <- function(data, metrics = NULL) {
@@ -57,18 +57,18 @@ profiles <- function(data, metrics = NULL) {
     }
   }
 
-  # Get training data
-  training_full <- mvmt_data(data)
+  # Get reference training data
+  profiles_full <- mvmt_data(data)
 
   # Calculate profiles using internal function
-  profiles_list <- profiles_internal(training_full, metrics)
+  profiles_list <- profiles_internal(profiles_full, metrics)
 
   # Convert to tidy tibble
-  results <- lapply(names(profiles_list), function(beh) {
-    profile <- profiles_list[[beh]]
+  results <- lapply(names(profiles_list), function(strat) {
+    profile <- profiles_list[[strat]]
 
     tibble::tibble(
-      behavior = beh,
+      strategy = strat,
       metric = names(profile$mean),
       mean = as.numeric(profile$mean),
       sd = as.numeric(profile$sd)
@@ -78,47 +78,47 @@ profiles <- function(data, metrics = NULL) {
   profiles_tbl <- dplyr::bind_rows(results)
 
   # Add n_segments info
-  segment_counts <- training_full |>
-    dplyr::group_by(behavior) |>
+  segment_counts <- profiles_full |>
+    dplyr::group_by(strategy) |>
     dplyr::summarise(n_segments = dplyr::n_distinct(segment_id), .groups = "drop")
 
   profiles_tbl <- profiles_tbl |>
-    dplyr::left_join(segment_counts, by = "behavior") |>
-    dplyr::select(behavior, n_segments, metric, mean, sd)
+    dplyr::left_join(segment_counts, by = "strategy") |>
+    dplyr::select(strategy, n_segments, metric, mean, sd)
 
   profiles_tbl
 }
 
 
-#' Calculate profiles from training data (internal)
+#' Calculate profiles from reference data (internal)
 #' @noRd
-profiles_internal <- function(training_data, metrics) {
+profiles_internal <- function(profiles_data, metrics) {
 
-  behaviors <- as.character(unique(training_data$behavior))
-  segment_ids <- unique(training_data$segment_id)
+  strategies <- as.character(unique(profiles_data$strategy))
+  segment_ids <- unique(profiles_data$segment_id)
 
-  # Calculate metrics for each training segment
+  # Calculate metrics for each reference segment
   all_metrics <- lapply(segment_ids, function(sid) {
-    seg_data <- training_data[training_data$segment_id == sid, ]
+    seg_data <- profiles_data[profiles_data$segment_id == sid, ]
     seg_metrics <- calculate_metrics_internal(seg_data, metrics)
     seg_metrics$segment_id <- sid
-    seg_metrics$behavior <- as.character(seg_data$behavior[1])
+    seg_metrics$strategy <- as.character(seg_data$strategy[1])
     seg_metrics
   })
 
   metrics_df <- dplyr::bind_rows(all_metrics)
 
-  # Calculate mean and sd for each behavior
-  profiles <- lapply(behaviors, function(beh) {
-    beh_data <- metrics_df[metrics_df$behavior == beh, metrics, drop = FALSE]
+  # Calculate mean and sd for each strategy
+  profiles <- lapply(strategies, function(strat) {
+    strat_data <- metrics_df[metrics_df$strategy == strat, metrics, drop = FALSE]
 
     list(
-      behavior = beh,
-      mean = colMeans(beh_data, na.rm = TRUE),
-      sd = apply(beh_data, 2, sd, na.rm = TRUE)
+      strategy = strat,
+      mean = colMeans(strat_data, na.rm = TRUE),
+      sd = apply(strat_data, 2, sd, na.rm = TRUE)
     )
   })
 
-  names(profiles) <- behaviors
+  names(profiles) <- strategies
   profiles
 }

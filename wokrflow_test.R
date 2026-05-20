@@ -1,28 +1,33 @@
 library(tidyverse)
+library(moveprofile)
 
-load("data/wolf_train.rda")
-load("data/wolf_test.rda")
+
+data("wolf_profiles")
+data("wolf_unknown")
+
 
 devtools::document()
 devtools::load_all()
+devtools::check()
+devtools::build_vignettes()
 
 # CREATE MVMT OBJECTS
 
-# Create training data
-data_training <- mvmt(data = wolf_train,
+# Create reference (profiles) data
+data_training <- mvmt(data = wolf_profiles,
                       x = x,
                       y = y,
                       id = id,
                       time = timestamp,
                       crs = 3035,
                       training = TRUE,
-                      behavior = behavior)
+                      strategy = behavior)
 
-# Create test data (remove duplicates first)
-wolf_test <- wolf_test |>
+# Create unknown data (remove duplicates first)
+wolf_unknown <- wolf_unknown |>
   distinct(id, timestamp, x, y, .keep_all = TRUE)
 
-data_test <- mvmt(data = wolf_test |> filter(id %in% c("CZE01", "CZE15")),
+data_test <- mvmt(data = wolf_unknown |> filter(id %in% c("CZE01", "CZE15")),
                   x = x,
                   y = y,
                   id = id,
@@ -54,10 +59,10 @@ centroids_training <- centroids(data = data_training,
 centroids_test <- centroids(data = data_test,
                             interval = "daily",
                             method = "mean")
-
 centroids_training
 centroids_test
-centroids_test$AUT02
+centroids_test$CZE01
+
 
 plot(centroids_training, id = "AUT01")
 plot(centroids_test, id = "CZE01")
@@ -85,7 +90,7 @@ plot(nsd_test)
 plot(nsd_test, type = "both")
 
 # For animals with large NSD range, use plot_interactive to find suitable bp_range
-plot_interactive(data = nsd_test, id = "CZE13")
+plot_interactive(data = nsd_test, id = "CZE15")
 
 
 # BREAKPOINT DETECTION
@@ -98,6 +103,7 @@ animal_bp <- nsd_test |>
               gap = 1) |>
   breakpoints(id = "CZE01")
 
+plot(animal_bp, id = "CZE15")
 
 # CLASSIFICATION
 # Metrics used for classification
@@ -115,25 +121,32 @@ profiles(nsd_training, metrics = selected_metrics)
 # If id is NULL, all animals are processed
 # If id = "CZE15", only that animal
 # If id = c("CZE01", "CZE15"), only those 2 animals
+#
+# automatic = TRUE (default): adds 'class' (best strategy) and 'credibility' columns
+#   - High:    CI of best class does not overlap with any other CI
+#   - Medium:  CIs overlap, but no means fall inside the other's CI
+#   - Low:     one competing strategy's mean falls inside the best class CI (or vice versa)
+#   - Unclear: two or more competing strategies meet the above condition
+# automatic = FALSE: class and credibility columns are NA (for fully manual review)
 
 # Without bootstrap
-classify(training_data = nsd_training, animal_bp, id = "CZE01",
+classify(profiles = nsd_training, unknown_data = animal_bp, id = "CZE01",
          metrics = selected_metrics, bootstrap = NULL, n_boot = 1000)
 
 # Single bootstrap (training data)
-classify(training_data = nsd_training, animal_bp, id = "CZE01",
+classify(profiles = nsd_training, unknown_data = animal_bp, id = "CZE01",
          metrics = selected_metrics, bootstrap = "single", n_boot = 1000)
 
 # Double bootstrap (training + test data)
-classify(training_data = nsd_training, animal_bp, id = "CZE01",
+classify(profiles = nsd_training, unknown_data = animal_bp, id = "CZE01",
          metrics = selected_metrics, bootstrap = "double", n_boot = 100)
 
 # Multiple animals
-classify(training_data = nsd_training, animal_bp, id = c("CZE01", "CZE15"),
+classify(profiles = nsd_training, unknown_data = animal_bp, id = c("CZE01", "CZE15"),
          metrics = selected_metrics, bootstrap = "double", n_boot = 100)
 
 # All animals
-results <- classify(training_data = nsd_training, animal_bp,
+results <- classify(profiles = nsd_training, unknown_data = animal_bp,
                     metrics = selected_metrics, bootstrap = "double", n_boot = 100)
 
 
@@ -142,7 +155,7 @@ results <- classify(training_data = nsd_training, animal_bp,
 final <- review(results)
 
 # Add classification to GPS data
-gps_classified <- add_class(animal_bp, results = final)
+gps_classified <- add_class(animal_bp, results = results)
 
 plot(gps_classified, id = "CZE15", type = "both")
 
