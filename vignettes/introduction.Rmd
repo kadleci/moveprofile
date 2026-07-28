@@ -22,7 +22,7 @@ The **moveprofile** package provides tools for classifying animal movement strat
 
 ### Movement Strategies
 
-**The framework is flexible regarding which movement strategies to classify.** Users define their own behavioural categories based on the ecology of the study species and the research question. The classification is entirely determined by the training data provided.
+**The framework is flexible regarding which movement strategies to classify.** Users define their own behavioural categories based on the ecology of the study species and the research question. The classification is entirely determined by the profile data provided.
 
 Example strategies for different taxa:
 
@@ -34,7 +34,7 @@ The package does not impose predefined categories. Any set of movement behaviour
 
 ### Key Features
 
-- **Minimal training data required**: 5–10 segments per behavioural category typically suffice
+- **Minimal profile data required**: 5–10 segments per behavioural category typically suffice
 - **Bootstrap uncertainty quantification**: Confidence intervals indicate classification reliability
 - **Interpretable results**: Metric profiles reveal which movement characteristics drive classifications
 - **Flexible temporal resolution**: Adaptable to species with different movement dynamics
@@ -47,7 +47,7 @@ The typical workflow consists of six steps:
 2. **Calculate daily centroids** to reduce noise
 3. **Calculate Net Squared Displacement (NSD)**
 4. **Detect breakpoints** and segment trajectory
-5. **Classify segments** using training profiles
+5. **Classify segments** using reference profiles
 6. **Review and assign** final classification
 
 ```{r workflow-diagram, echo=FALSE, out.width="100%", eval=TRUE}
@@ -71,10 +71,10 @@ library(ggplot2)
 
 Based on simulation experiments and empirical validation (see Kadlec et al., in prep), we provide the following guidelines:
 
-### Training Data Requirements
+### Profile Data Requirements
 
 - **5–10 segments per behavioural category** typically provide sufficient foundation for reliable classification
-- Training segments should represent **clear, unambiguous examples** based on expert knowledge or independent validation
+- Profile segments should represent **clear, unambiguous examples** based on expert knowledge or independent validation
 - Segments should ideally span **multiple individuals** to capture natural variability and avoid overfitting
 
 ### Segment Duration
@@ -103,7 +103,7 @@ The optimal centroid interval depends on species movement dynamics:
 
 ### Metric Selection
 
-Not all metrics contribute equally across species. Examine training data distributions to identify informative metrics:
+Not all metrics contribute equally across species. Examine profile data distributions to identify informative metrics:
 
 - **slope** and **autocorrelation**: dominate dispersal/migration detection
 - **rolling_var** and **volatility**: essential for residential vs. floating discrimination
@@ -113,11 +113,11 @@ The recommended core set of four metrics (slope, rolling_var, volatility, revers
 
 ## Step 1: Create mvmt Objects
 
-The `mvmt()` function creates a standardized data object for the package. You need separate objects for training and test data.
+The `mvmt()` function creates a standardized data object for the package. You need separate objects for profile and test data.
 
-### Training Data
+### Profile Data
 
-Training data requires **expert-annotated segments** with known behavioural classifications. The number and definition of behavioural states depend entirely on your study species and research question.
+Profile data requires **expert-annotated segments** with known behavioural classifications. The number and definition of behavioural states depend entirely on your study species and research question.
 
 A researcher should perform this classification based on:
 
@@ -125,22 +125,22 @@ A researcher should perform this classification based on:
 - Knowledge of individual life histories
 - Species ecology and expected movement patterns
   
-```{r training}
-data_training <- mvmt(
+```{r profile}
+data_profile <- mvmt(
   data = wolf_profiles,
   x = x,
   y = y,
   id = id,
   time = timestamp,
   crs = 3035,
-  training = TRUE,
-  strategy = behavior
+  profile = TRUE,
+  strategy = strategy
 )
 
-data_training
+data_profile
 ```
 
-**Important**: The `strategy` column in your training data defines which strategies the framework will learn. These can be any categories meaningful for your species (e.g., "territorial", "nomadic", "dispersing" for wolves; or "breeding", "stopover", "migrating" for birds).
+**Important**: The `strategy` column in your profile data defines which strategies the framework will learn. These can be any categories meaningful for your species (e.g., "territorial", "nomadic", "dispersing" for wolves; or "breeding", "stopover", "migrating" for birds).
 
 ### Test Data
 
@@ -149,7 +149,7 @@ Test data contains animals with unknown movement strategies to be classified:
 ```{r test}
 # Filter to 2 animals for demonstration
 data_test <- mvmt(
-  data = wolf_unknown |> filter(id %in% c("CZE01", "CZE15")),
+  data = wolf_unknown |> filter(id %in% c("36930", "103216")),
   x = x,
   y = y,
   id = id,
@@ -166,10 +166,10 @@ The mvmt object is a named list. Access individual animals using `$`:
 
 ```{r access}
 # Single animal from test data
-data_test$CZE01
+data_test[["36930"]]
 
-# Single segment from training data  
-data_training$AUT01
+# Single segment from profile data
+data_profile[["29456_seg1"]]
 
 # List all available IDs
 names(data_test)
@@ -182,13 +182,13 @@ names(data_test)
 plot(data_test)
 
 # Plot single animal
-plot(data_test, id = "CZE15")
+plot(data_test, id = "103216")
 ```
 
-For training data, plots also show movement strategies:
+For profile data, plots also show movement strategies:
 
-```{r plot-training}
-plot(data_training, id = "AUT01")
+```{r plot-profile}
+plot(data_profile, id = "29456_seg1")
 ```
 
 ## Step 2: Calculate Centroids
@@ -197,8 +197,8 @@ Daily centroids reduce GPS noise and standardize temporal resolution. The optima
 
 ```{r centroids}
 # For wolves: daily centroids
-centroids_training <- centroids(
-  data = data_training,
+centroids_profile <- centroids(
+  data = data_profile,
   interval = "daily",
   method = "mean"
 )
@@ -232,7 +232,7 @@ centroids_lapwing <- centroids(data_lapwing, interval = 12)
 Net Squared Displacement (NSD) is the squared distance from the starting point:
 
 ```{r nsd}
-nsd_training <- nsd(centroids_training, type = "2D")
+nsd_profile <- nsd(centroids_profile, type = "2D")
 nsd_test <- nsd(centroids_test, type = "2D")
 
 nsd_test
@@ -244,10 +244,10 @@ Three plot types are available:
 
 ```{r plot-nsd}
 # NSD over time (default after nsd())
-plot(nsd_test, id = "CZE01")
+plot(nsd_test, id = "36930")
 
 # Both side by side
-plot(nsd_test, id = "CZE15", type = "both")
+plot(nsd_test, id = "103216", type = "both")
 ```
 
 ```{r plot-nsd-all, eval = FALSE}
@@ -260,7 +260,7 @@ plot(nsd_test)
 For animals with complex trajectories, use the interactive plot to identify suitable breakpoint ranges:
 
 ```{r interactive, eval = FALSE}
-plot_interactive(data = nsd_test, id = "CZE15")
+plot_interactive(data = nsd_test, id = "103216")
 ```
 
 This opens a plotly widget where you can zoom, pan, and read exact time values to define `bp_range` for segmentation.
@@ -273,7 +273,7 @@ The `breakpoints()` function segments the trajectory using grid search with AIC 
 # Animal with multiple strategies - specify bp_range
 animal_bp <- nsd_test |>
   breakpoints(
-    id = "CZE15", 
+    id = "103216", 
     bp_range = list(c(150, 220), c(220, 300)),
     step_size = 1,
     min_points = 10,
@@ -281,7 +281,7 @@ animal_bp <- nsd_test |>
     plot = FALSE
   ) |> 
   # Animal with single strategy - no bp_range needed
-  breakpoints(id = "CZE01", plot = FALSE)
+  breakpoints(id = "36930", plot = FALSE)
 
 animal_bp
 ```
@@ -298,7 +298,7 @@ animal_bp
 
 ## Step 5: Classification
 
-### Training Profiles
+### Reference Profiles
 
 View the metric profiles for each movement strategy:
 
@@ -306,7 +306,7 @@ View the metric profiles for each movement strategy:
 selected_metrics <- c("slope", "r_squared", "rolling_var",
                       "volatility", "reversal_rate", "autocorrelation")
 
-profiles(nsd_training, metrics = selected_metrics)
+profiles(nsd_profile, metrics = selected_metrics)
 ```
 
 ### Available Metrics
@@ -315,7 +315,8 @@ The framework extracts NSD-based metrics that capture different aspects of movem
 
 | Metric | Description | Ecological interpretation |
 |--------|-------------|---------------------------|
-| `slope` | Linear trend of NSD over time | Positive = directional movement away; Near zero = residency |
+| `slope` | Linear trend of NSD over time (signed) | Positive = directional movement away; Near zero = residency |
+| `slope_abs` | Absolute value of linear NSD trend | Magnitude of directional movement, regardless of direction |
 | `r_squared` | R² of linear model | High = consistent directional trend; Low = variable movement |
 | `rolling_var` | Mean variance over sliding window | High = unstable/exploratory; Low = consistent behaviour |
 | `volatility` | Mean absolute change between consecutive NSD | High = erratic movement; Low = smooth trajectories |
@@ -335,16 +336,16 @@ selected_metrics <- c("slope", "r_squared", "rolling_var",
                       "volatility", "reversal_rate", "autocorrelation")
 ```
 
-**Tip**: Examine metric distributions in your training data using `profiles()` to identify which metrics provide the best separation between your behavioural categories.
+**Tip**: Examine metric distributions in your profile data using `profiles()` to identify which metrics provide the best separation between your behavioural categories.
 
 ### Classify Segments
 
 ```{r classify-no-boot, message = FALSE}
 # Without bootstrap (fastest)
 classify(
-  profiles = nsd_training, 
+  profiles = nsd_profile, 
   unknown_data = animal_bp, 
-  id = "CZE01",
+  id = "36930",
   metrics = selected_metrics, 
   bootstrap = NULL
 )
@@ -353,7 +354,7 @@ classify(
 ```{r classify-single, echo=FALSE}
 # Single bootstrap - resamples reference data
 results <- classify(
-  profiles = nsd_training, 
+  profiles = nsd_profile, 
   unknown_data = animal_bp,
   metrics = selected_metrics, 
   bootstrap = "single", 
@@ -367,7 +368,7 @@ results
 ```{r classify-double, eval = FALSE}
 # Double bootstrap - resamples both reference and unknown (slower)
 results <- classify(
-  profiles = nsd_training, 
+  profiles = nsd_profile, 
   unknown_data = animal_bp,
   metrics = selected_metrics, 
   bootstrap = "double", 
@@ -391,13 +392,24 @@ results <- classify(
 
 Wide confidence intervals are not methodological failures — they honestly acknowledge insufficient information or genuine ecological ambiguity (e.g., transitional periods, mixed behaviours).
 
-**Recommendation**: For datasets with small training samples (<15–20 segments total), use single bootstrap to avoid instability from resampling already-limited data.
+**Recommendation**: For datasets with small profile samples (<15–20 segments total), use single bootstrap to avoid instability from resampling already-limited data.
 
 ## Step 6: Review and Assign
 
+### Automatic Assignment
+
+By default, `classify()` performs automatic assignment (`automatic = TRUE`). This assigns the best matching strategy to a `class` column and evaluates the reliability of this assignment in a `credibility` column based on the overlap of confidence intervals:
+
+- **High**: The confidence interval (CI) of the best class does not overlap with any other CI.
+- **Medium**: CIs overlap, but no means fall inside another's CI.
+- **Low**: One competing strategy's mean falls inside the best class CI (or vice versa).
+- **Unclear**: Two or more competing strategies meet the condition for 'Low'.
+
+If you prefer to assign all segments manually, you can set `automatic = FALSE` in the `classify()` function, which leaves the `class` and `credibility` columns as `NA`.
+
 ### Interactive Review
 
-For more control, use `review()` for interactive assignment:
+For more control or to override automatic assignments, use `review()` for interactive assignment:
 
 ```{r review, eval = FALSE}
 final <- review(results)
@@ -421,7 +433,7 @@ Starting review of 4 segment(s)...
 Press Enter to accept suggested classification.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Animal: CZE15 | Segment: segment1
+Animal: 103216 | Segment: segment1
 Period: 2024-10-22 to 2025-04-23
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -465,7 +477,7 @@ This adds a `classification` column to each GPS point based on segment assignmen
 
 ```{r plot-classified}
 # Plot classified trajectory with movement strategies
-plot(gps_classified, id = "CZE15", type = "both")
+plot(gps_classified, id = "103216", type = "both")
 ```
 
 
@@ -476,7 +488,7 @@ Convert to amt format for home range analysis, step selection functions, etc.:
 ```{r amt, eval = FALSE}
 library(amt)
 
-track <- mvmt_to_amt(gps_classified, id = "CZE01")
+track <- mvmt_to_amt(gps_classified, id = "36930")
 
 # Home range estimation
 track |> hr_kde()
@@ -487,40 +499,40 @@ track |> hr_mcp()
 
 ```{r complete, eval = FALSE}
 library(moveprofile)
-library(tidyverse)
+library(dplyr)
 
 # 1. Create mvmt objects
-train <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
-              crs = 3035, training = TRUE, strategy = strategy)
+prof <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
+             crs = 3035, profile = TRUE, strategy = strategy)
 
 test <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y,
              crs = 3035)
 
 # 2. Calculate centroids
-train_c <- centroids(train, interval = "daily")
+prof_c <- centroids(prof, interval = "daily")
 test_c <- centroids(test, interval = "daily")
 
 # 3. Calculate NSD
-nsd_train <- nsd(train_c)
+nsd_prof <- nsd(prof_c)
 nsd_test <- nsd(test_c)
 
 # 4. Segment trajectory
-plot_interactive(nsd_test, id = "CZE15")  # Find bp_range
+plot_interactive(nsd_test, id = "103216")  # Find bp_range
 
 segmented <- nsd_test |>
-  breakpoints(id = "CZE15", plot = TRUE,
+  breakpoints(id = "103216", plot = TRUE,
               bp_range = list(c(150, 220), c(220, 300)),
               step_size = 1,
               min_points = 10,
               gap = 1
   ) |>
-  breakpoints(id = "CZE01")
+  breakpoints(id = "36930")
 
 # 5. Classify
 metrics <- c("slope", "r_squared", "rolling_var",
              "volatility", "reversal_rate", "autocorrelation")
 
-results <- classify(unknown_data = segmented, profiles = nsd_train,
+results <- classify(unknown_data = segmented, profiles = nsd_prof,
                     metrics = metrics,
                     bootstrap = "double", n_boot = 1000)
 
@@ -530,7 +542,7 @@ classified <- add_class(segmented, final)
 
 # Export or further analysis
 library(amt)
-track <- mvmt_to_amt(classified, id = "CZE01")
+track <- mvmt_to_amt(classified, id = "36930")
 track |> hr_kde()
 ```
 

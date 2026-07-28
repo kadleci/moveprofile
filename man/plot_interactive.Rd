@@ -21,7 +21,7 @@ plot_interactive(
 \item{id}{Character. Animal ID to plot. Required.}
 
 \item{color_by}{Column to color by. Default: "segment" if available,
-"behavior" for training, or NSD gradient.}
+"strategy" for profile, or NSD gradient.}
 
 \item{colors}{Named vector of colors. If NULL, uses automatic palette.}
 
@@ -51,6 +51,8 @@ The interactive plot includes:
 }
 }
 \examples{
-wolf |> centroids() |> nsd() |> plot_interactive(id = "CZE01")
+\dontrun{
+wolf |> centroids() |> nsd() |> plot_interactive(id = "36930")
+}
 
 }

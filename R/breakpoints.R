@@ -27,17 +27,19 @@
 #' defined movement strategy segments.
 #'
 #' @examples
+#' \dontrun{
 #' # No breakpoints (single segment)
 #' wolf |> centroids() |> nsd() |>
-#'   breakpoints(id = "CZE01", bp_range = NULL)
+#'   breakpoints(id = "36930", bp_range = NULL)
 #'
 #' # Single breakpoint
 #' wolf |> centroids() |> nsd() |>
-#'   breakpoints(id = "CZE01", bp_range = list(c(50, 150)))
+#'   breakpoints(id = "36930", bp_range = list(c(50, 150)))
 #'
 #' # Two breakpoints
 #' wolf |> centroids() |> nsd() |>
-#'   breakpoints(id = "CZE01", bp_range = list(c(50, 150), c(200, 300)))
+#'   breakpoints(id = "36930", bp_range = list(c(50, 150), c(200, 300)))
+#' }
 #'
 #' @export
 breakpoints <- function(data,
@@ -63,7 +65,7 @@ breakpoints <- function(data,
   }
 
   # Only unknown data
-  if (isTRUE(attr(data, "training"))) {
+  if (isTRUE(attr(data, "profile"))) {
     stop("breakpoints() only works on unknown data. Reference data already has defined segments.",
          call. = FALSE)
   }
@@ -96,15 +98,15 @@ breakpoints <- function(data,
     ids_list <- setNames(summary_tbl$data, summary_tbl$id)
     result <- c(ids_list, list(.summary = summary_tbl))
 
-    bp_attr <- list()
-    bp_attr[[id]] <- numeric(0)  # empty breakpoints
+    bp_attr <- if (!is.null(attr(data, "breakpoints"))) attr(data, "breakpoints") else list()
+    bp_attr[[id]] <- numeric(0)
 
     result <- structure(
       result,
       class = "mvmt",
       crs = attr(data, "crs"),
-      training = attr(data, "training"),
-      behaviors = attr(data, "behaviors"),
+      profile = attr(data, "profile"),
+      strategies = attr(data, "strategies"),
       stage = "segmented",
       interval = attr(data, "interval"),
       nsd_type = attr(data, "nsd_type"),
@@ -261,16 +263,16 @@ breakpoints <- function(data,
 
   result <- c(ids_list, list(.summary = summary_tbl))
 
-  # Store breakpoints as attribute
-  bp_attr <- list()
+  # Store breakpoints as attribute, merging with those from previous calls
+  bp_attr <- if (!is.null(attr(data, "breakpoints"))) attr(data, "breakpoints") else list()
   bp_attr[[id]] <- best_breakpoints
 
   result <- structure(
     result,
     class = "mvmt",
     crs = attr(data, "crs"),
-    training = attr(data, "training"),
-    behaviors = attr(data, "behaviors"),
+    profile = attr(data, "profile"),
+    strategies = attr(data, "strategies"),
     stage = "segmented",
     interval = attr(data, "interval"),
     nsd_type = attr(data, "nsd_type"),

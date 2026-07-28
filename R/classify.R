@@ -25,7 +25,8 @@
 #' @details
 #' Available metrics (NSD-based):
 #' \itemize{
-#'   \item slope - linear trend of NSD
+#'   \item slope - linear trend of NSD (signed)
+#'   \item slope_abs - absolute value of linear trend of NSD
 #'   \item r_squared - R² of linear model
 #'   \item nsd_cv - coefficient of variation (normalized)
 #'   \item rolling_var - mean rolling variance
@@ -35,11 +36,13 @@
 #' }
 #'
 #' @examples
+#' \dontrun{
 #' # Classify ALL animals without bootstrap
 #' classify(unknown_data, profiles, bootstrap = NULL)
 #'
 #' # Classify specific animal with bootstrap
-#' classify(unknown_data, profiles, id = "CZE01", bootstrap = "single", n_boot = 1000)
+#' classify(unknown_data, profiles, id = "36930", bootstrap = "single", n_boot = 1000)
+#' }
 #'
 #' @export
 classify <- function(unknown_data,
@@ -63,8 +66,8 @@ classify <- function(unknown_data,
     stop("profiles must be mvmt object.", call. = FALSE)
   }
 
-  if (!isTRUE(attr(profiles, "training"))) {
-    stop("profiles must be training data (training = TRUE).", call. = FALSE)
+  if (!isTRUE(attr(profiles, "profile"))) {
+    stop("profiles must be profile data (profile = TRUE).", call. = FALSE)
   }
 
   # Check that both have nsd calculated
@@ -106,7 +109,7 @@ classify <- function(unknown_data,
   }
 
   # Default metrics
-  all_metrics <- c("slope", "r_squared", "nsd_cv",
+  all_metrics <- c("slope", "slope_abs", "r_squared", "nsd_cv",
                    "rolling_var", "volatility", "reversal_rate", "autocorrelation")
 
   if (is.null(metrics)) {
@@ -123,7 +126,7 @@ classify <- function(unknown_data,
   # GET DATA & PREPARE PROFILES (Done ONCE for all animals)
   # ═══════════════════════════════════════════════════════════════════════════
 
-  # Get training data with strategy
+  # Get profile data with strategy
   profiles_full <- mvmt_data(profiles)
 
   # Get unique strategies (as character, not factor)
@@ -146,18 +149,18 @@ classify <- function(unknown_data,
   # PREPARE PROFILE METRICS
   segment_ids <- unique(profiles_full$segment_id)
 
-  training_metrics_list <- lapply(segment_ids, function(sid) {
+  profile_metrics_list <- lapply(segment_ids, function(sid) {
     seg <- profiles_full[profiles_full$segment_id == sid, ]
     seg_metrics <- calculate_metrics_internal(seg, metrics)
     seg_metrics$segment_id <- sid
     seg_metrics$strategy <- as.character(seg$strategy[1])
     seg_metrics
   })
-  training_metrics_df <- dplyr::bind_rows(training_metrics_list)
+  profile_metrics_df <- dplyr::bind_rows(profile_metrics_list)
 
   # Calculate ORIGINAL profiles (for SD fallback)
   original_profiles <- lapply(strategies, function(strat) {
-    strat_data <- training_metrics_df[training_metrics_df$strategy == strat, metrics, drop = FALSE]
+    strat_data <- profile_metrics_df[profile_metrics_df$strategy == strat, metrics, drop = FALSE]
     list(
       mean = colMeans(strat_data, na.rm = TRUE),
       sd = apply(strat_data, 2, sd, na.rm = TRUE)
@@ -168,7 +171,7 @@ classify <- function(unknown_data,
   # HELPER FUNCTION: calculate distances for one bootstrap sample
   calc_boot_distances <- function(unknown_vector) {
     sapply(strategies, function(strat) {
-      strat_metrics <- training_metrics_df[training_metrics_df$strategy == strat, ]
+      strat_metrics <- profile_metrics_df[profile_metrics_df$strategy == strat, ]
       n_segs <- nrow(strat_metrics)
       boot_idx <- sample(1:n_segs, n_segs, replace = TRUE)
       boot_sample <- strat_metrics[boot_idx, metrics, drop = FALSE]
@@ -368,28 +371,28 @@ classify <- function(unknown_data,
         c_mean <- prob_means[final_class]
         c_lower <- prob_lower[final_class]
         c_upper <- prob_upper[final_class]
-        
+
         other_classes <- setdiff(strategies, final_class)
-        
+
         n_mean_threats <- 0
         has_overlap <- FALSE
-        
+
         for (strat in other_classes) {
           x_mean <- prob_means[strat]
           x_lower <- prob_lower[strat]
           x_upper <- prob_upper[strat]
-          
+
           # Check overlap
           if (c_lower <= x_upper && c_upper >= x_lower) {
             has_overlap <- TRUE
-            
+
             # Check mean threat
             if (c_mean <= x_upper || x_mean >= c_lower) {
               n_mean_threats <- n_mean_threats + 1
             }
           }
         }
-        
+
         if (!has_overlap) {
           credibility <- "High"
         } else if (n_mean_threats == 0) {
@@ -399,7 +402,7 @@ classify <- function(unknown_data,
         } else {
           credibility <- "Unclear"
         }
-        
+
         final_class_out <- final_class
       } else {
         final_class_out <- NA_character_
@@ -463,14 +466,14 @@ calculate_metrics_internal <- function(data, metrics) {
 
   n <- nrow(data)
   nsd <- data$nsd
-  t_days <- data$t_days
 
   result <- list()
 
   # SLOPE - linear trend
-  if ("slope" %in% metrics) {
+  if ("slope" %in% metrics || "slope_abs" %in% metrics) {
     model <- lm(nsd ~ t_days, data = data)
-    result$slope <- coef(model)[2]
+    if ("slope" %in% metrics) result$slope <- coef(model)[2]
+    if ("slope_abs" %in% metrics) result$slope_abs <- abs(coef(model)[2])
   }
 
   # R_SQUARED - coefficient of determination

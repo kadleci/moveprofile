@@ -1,18 +1,20 @@
-#' Interactive review of classification results
+﻿#' Interactive review of classification results
 #'
 #' @description
 #' Interactively review and confirm/modify classification results.
 #' Displays each segment with probabilities and allows manual assignment.
 #'
 #' @param results A tibble from classify()
-#' @param behaviors Character vector of available strategies.
+#' @param strategies Character vector of available strategies.
 #'   If NULL, extracted from column names.
 #'
 #' @return A tibble with added 'final_class' column
 #'
 #' @examples
-#' results <- classify(unknown_data, profiles, id = "CZE01")
+#' \dontrun{
+#' results <- classify(unknown_data, profiles, id = "36930")
 #' final <- review(results)
+#' }
 #'
 #' @export
 review <- function(results, strategies = NULL) {
@@ -60,7 +62,7 @@ review <- function(results, strategies = NULL) {
     # Get row info
     row <- results[i, ]
 
-    cat("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+    cat("\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n")
 
     # Print ID and segment
     if ("id" %in% names(row)) {
@@ -74,7 +76,7 @@ review <- function(results, strategies = NULL) {
           format(row$t_end, "%Y-%m-%d"), "\n")
     }
 
-    cat("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n")
+    cat("\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n\n")
 
     # Display probabilities
     cat("PROBABILITIES:\n")
@@ -142,7 +144,7 @@ review <- function(results, strategies = NULL) {
 
         assigned <- results$final_class[i]
         if (is.na(assigned)) assigned <- "unassigned"
-        cat("✓ Assigned:", assigned, "\n")
+        cat("\u2713 Assigned:", assigned, "\n")
 
       } else {
         cat(sprintf("Invalid input. Enter 0-%d or 'q' to quit.\n", n_strategies))

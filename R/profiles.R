@@ -1,8 +1,8 @@
-#' Calculate movement strategy profiles from reference training data
+#' Calculate movement strategy profiles from reference profile data
 #'
 #' @description
 #' Calculates mean and standard deviation of metrics for each strategy
-#' from reference training data. Used as reference for classification.
+#' from reference profile data. Used as reference for classification.
 #'
 #' @param data An mvmt object (reference data, after nsd())
 #' @param metrics Character vector of metrics to use. Default: all available.
@@ -22,8 +22,10 @@
 #' }
 #'
 #' @examples
+#' \dontrun{
 #' profiles(reference_data)
 #' profiles(reference_data, metrics = c("slope", "volatility", "nsd_cv"))
+#' }
 #'
 #' @export
 profiles <- function(data, metrics = NULL) {
@@ -33,8 +35,8 @@ profiles <- function(data, metrics = NULL) {
     stop("Input must be mvmt object.", call. = FALSE)
   }
 
-  if (!isTRUE(attr(data, "training"))) {
-    stop("Input must be training data (training = TRUE).", call. = FALSE)
+  if (!isTRUE(attr(data, "profile"))) {
+    stop("Input must be profile data (profile = TRUE).", call. = FALSE)
   }
 
   # Check stage
@@ -44,7 +46,7 @@ profiles <- function(data, metrics = NULL) {
   }
 
   # Default metrics (nsd_range removed - not normalized, scale-dependent)
-  all_metrics <- c("slope", "r_squared", "nsd_cv",
+  all_metrics <- c("slope", "slope_abs", "r_squared", "nsd_cv",
                    "rolling_var", "volatility", "reversal_rate", "autocorrelation")
 
   if (is.null(metrics)) {
@@ -57,7 +59,7 @@ profiles <- function(data, metrics = NULL) {
     }
   }
 
-  # Get reference training data
+  # Get reference profile data
   profiles_full <- mvmt_data(data)
 
   # Calculate profiles using internal function

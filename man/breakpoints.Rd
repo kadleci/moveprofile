@@ -51,16 +51,18 @@ This function only works on unknown data. Reference data already has
 defined movement strategy segments.
 }
 \examples{
+\dontrun{
 # No breakpoints (single segment)
 wolf |> centroids() |> nsd() |>
-  breakpoints(id = "CZE01", bp_range = NULL)
+  breakpoints(id = "36930", bp_range = NULL)
 
 # Single breakpoint
 wolf |> centroids() |> nsd() |>
-  breakpoints(id = "CZE01", bp_range = list(c(50, 150)))
+  breakpoints(id = "36930", bp_range = list(c(50, 150)))
 
 # Two breakpoints
 wolf |> centroids() |> nsd() |>
-  breakpoints(id = "CZE01", bp_range = list(c(50, 150), c(200, 300)))
+  breakpoints(id = "36930", bp_range = list(c(50, 150), c(200, 300)))
+}
 
 }

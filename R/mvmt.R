@@ -10,21 +10,27 @@
 #' @param x Column containing x/longitude coordinates (unquoted)
 #' @param y Column containing y/latitude coordinates (unquoted)
 #' @param crs Coordinate reference system. EPSG code (default: 4326 for WGS84)
-#' @param training Logical. Is this training data with known movement
+#' @param profile Logical. Is this profile data with known movement
 #'   strategies? (default: FALSE)
 #' @param strategy Column containing movement strategies (unquoted).
-#'   Required when training = TRUE
+#'   Required when profile = TRUE
+#' @param min_seg_points Integer. Minimum number of positions per profile
+#'   segment. Segments shorter than this are dropped before analysis.
+#'   Only applies when profile = TRUE. (default: NULL — no filtering)
 #'
 #' @return An object of class "mvmt" with GPS data accessible via `$id` syntax.
 #'
 #' @examples
-#' # Test data
-#' wolf <- mvmt(gps_data, id = animal_id, time = timestamp, x = lon, y = lat)
-#' wolf$CZE01
+#' \dontrun{
+#' # Unknown data
+#' wolf <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y, crs = 3035)
+#' wolf[["36930"]]
 #'
-#' # Training data
-#' wolf_train <- mvmt(labeled_data, training = TRUE, strategy = strategy)
-#' wolf_train$AUT01_seg1
+#' # Reference (profiles) data with strategy labels
+#' wolf_ref <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
+#'                  crs = 3035, profile = TRUE, strategy = strategy)
+#' wolf_ref[["29456_seg1"]]
+#' }
 #'
 #' @export
 mvmt <- function(data,
@@ -33,8 +39,9 @@ mvmt <- function(data,
                  x = x,
                  y = y,
                  crs = 4326,
-                 training = FALSE,
-                 strategy = NULL) {
+                 profile = FALSE,
+                 strategy = NULL,
+                 min_seg_points = NULL) {
 
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -73,8 +80,8 @@ mvmt <- function(data,
          "\nAvailable: ", paste(names(data), collapse = ", "), call. = FALSE)
   }
 
-  if (training && is.null(strategy_col)) {
-    stop("For training data, specify 'strategy' column.", call. = FALSE)
+  if (profile && is.null(strategy_col)) {
+    stop("For profile data, specify 'strategy' column.", call. = FALSE)
   }
 
   if (!is.null(strategy_col) && !strategy_col %in% names(data)) {
@@ -88,7 +95,7 @@ mvmt <- function(data,
 
   data <- tibble::as_tibble(data)
 
-  if (training && !is.null(strategy_col)) {
+  if (profile && !is.null(strategy_col)) {
     data <- data |>
       dplyr::select(
         id = dplyr::all_of(id_col),
@@ -125,7 +132,7 @@ mvmt <- function(data,
   data$y <- as.numeric(data$y)
   data$id <- as.character(data$id)
 
-  if (training) {
+  if (profile) {
     data$strategy <- factor(data$strategy)
   }
 
@@ -166,7 +173,7 @@ mvmt <- function(data,
     ) |>
     dplyr::ungroup()
 
-  if (training) {
+  if (profile) {
     data <- data |>
       dplyr::arrange(id, timestamp) |>
       dplyr::group_by(id) |>
@@ -189,6 +196,16 @@ mvmt <- function(data,
         .groups = "drop"
       ) |>
       dplyr::select(segment_id, id, from, to, n, strategy, data)
+
+    if (!is.null(min_seg_points) && profile) {
+      n_before <- nrow(summary_tbl)
+      summary_tbl <- summary_tbl |> dplyr::filter(n >= min_seg_points)
+      n_removed <- n_before - nrow(summary_tbl)
+      if (n_removed > 0) {
+        message("Removed ", n_removed, " profile segment(s) with < ",
+                min_seg_points, " points.")
+      }
+    }
 
     # Named list for $ access
     ids_list <- setNames(summary_tbl$data, summary_tbl$segment_id)
@@ -223,8 +240,8 @@ mvmt <- function(data,
     result,
     class = "mvmt",
     crs = crs,
-    training = training,
-    strategies = if (training) levels(data$strategy) else NULL,
+    profile = profile,
+    strategies = if (profile) levels(data$strategy) else NULL,
     stage = "raw",
     created = Sys.time()
   )
@@ -239,13 +256,13 @@ mvmt <- function(data,
 print.mvmt <- function(x, n = 10, ...) {
 
   summary_tbl <- x$.summary
-  type_label <- if (isTRUE(attr(x, "training"))) "TRAINING" else "test"
+  type_label <- if (isTRUE(attr(x, "profile"))) "profile" else "test"
 
   cat("\n")
   cat("-- mvmtclass trajectory --", type_label, "\n")
   cat("Stage:", attr(x, "stage"), "| CRS:", attr(x, "crs"), "\n")
 
-  if (isTRUE(attr(x, "training"))) {
+  if (isTRUE(attr(x, "profile"))) {
     cat("Strategies:", paste(attr(x, "strategies"), collapse = ", "), "\n")
   }
 
@@ -254,7 +271,7 @@ print.mvmt <- function(x, n = 10, ...) {
     cat("Interval:", attr(x, "interval"), "\n")
   }
 
-  if (isTRUE(attr(x, "training"))) {
+  if (isTRUE(attr(x, "profile"))) {
     cat("Segments:", nrow(summary_tbl), "| Animals:", length(unique(summary_tbl$id)), "\n")
   } else {
     cat("Animals:", nrow(summary_tbl), "\n")
@@ -288,7 +305,7 @@ summary.mvmt <- function(object, ...) {
   cat("Period:", format(min(summary_tbl$from)), "to", format(max(summary_tbl$to)), "\n")
   cat("Stage:", attr(object, "stage"), "\n")
 
-  if (isTRUE(attr(object, "training"))) {
+  if (isTRUE(attr(object, "profile"))) {
     cat("\nPer strategy:\n")
 
     strategy_summary <- summary_tbl |>
@@ -323,7 +340,7 @@ mvmt_data <- function(x) {
 
   summary_tbl <- x$.summary
 
-  if (isTRUE(attr(x, "training"))) {
+  if (isTRUE(attr(x, "profile"))) {
     summary_tbl |>
       dplyr::select(segment_id, id, strategy, data) |>
       tidyr::unnest(data)

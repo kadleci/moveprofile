@@ -11,8 +11,9 @@ mvmt(
   x = x,
   y = y,
   crs = 4326,
-  training = FALSE,
-  strategy = NULL
+  profile = FALSE,
+  strategy = NULL,
+  min_seg_points = NULL
 )
 }
 \arguments{
@@ -28,11 +29,15 @@ mvmt(
 
 \item{crs}{Coordinate reference system. EPSG code (default: 4326 for WGS84)}
 
-\item{training}{Logical. Is this training data with known movement
+\item{profile}{Logical. Is this profile data with known movement
 strategies? (default: FALSE)}
 
 \item{strategy}{Column containing movement strategies (unquoted).
-Required when training = TRUE}
+Required when profile = TRUE}
+
+\item{min_seg_points}{Integer. Minimum number of positions per profile
+segment. Segments shorter than this are dropped before analysis.
+Only applies when profile = TRUE. (default: NULL — no filtering)}
 }
 \value{
 An object of class "mvmt" with GPS data accessible via \verb{$id} syntax.
@@ -42,12 +47,15 @@ Creates a standardized trajectory object from GPS tracking data.
 Data is stored in a list structure with GPS data accessible via \verb{$id} syntax.
 }
 \examples{
-# Test data
-wolf <- mvmt(gps_data, id = animal_id, time = timestamp, x = lon, y = lat)
-wolf$CZE01
+\dontrun{
+# Unknown data
+wolf <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y, crs = 3035)
+wolf[["36930"]]
 
-# Training data
-wolf_train <- mvmt(labeled_data, training = TRUE, strategy = strategy)
-wolf_train$AUT01_seg1
+# Reference (profiles) data with strategy labels
+wolf_ref <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
+                 crs = 3035, profile = TRUE, strategy = strategy)
+wolf_ref[["29456_seg1"]]
+}
 
 }

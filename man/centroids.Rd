@@ -29,10 +29,12 @@ Aggregates GPS positions to centroids (mean x, y per time interval).
 This reduces noise and standardizes temporal resolution.
 }
 \examples{
+\dontrun{
 wolf |> centroids()
 wolf |> centroids(interval = "daily")
 wolf |> centroids(interval = 1)
 wolf |> centroids(interval = 6)
 wolf |> centroids(method = "mean")
+}
 
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/profiles.R
 \name{profiles}
 \alias{profiles}
-\title{Calculate movement strategy profiles from reference training data}
+\title{Calculate movement strategy profiles from reference profile data}
 \usage{
 profiles(data, metrics = NULL)
 }
@@ -16,7 +16,7 @@ A tibble with profiles (mean, sd for each strategy and metric)
 }
 \description{
 Calculates mean and standard deviation of metrics for each strategy
-from reference training data. Used as reference for classification.
+from reference profile data. Used as reference for classification.
 }
 \details{
 Available metrics (NSD-based):
@@ -31,7 +31,9 @@ Available metrics (NSD-based):
 }
 }
 \examples{
+\dontrun{
 profiles(reference_data)
 profiles(reference_data, metrics = c("slope", "volatility", "nsd_cv"))
+}
 
 }

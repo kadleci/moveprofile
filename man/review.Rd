@@ -9,7 +9,7 @@ review(results, strategies = NULL)
 \arguments{
 \item{results}{A tibble from classify()}
 
-\item{behaviors}{Character vector of available strategies.
+\item{strategies}{Character vector of available strategies.
 If NULL, extracted from column names.}
 }
 \value{
@@ -20,7 +20,9 @@ Interactively review and confirm/modify classification results.
 Displays each segment with probabilities and allows manual assignment.
 }
 \examples{
-results <- classify(unknown_data, profiles, id = "CZE01")
+\dontrun{
+results <- classify(unknown_data, profiles, id = "36930")
 final <- review(results)
+}
 
 }

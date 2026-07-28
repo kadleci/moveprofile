@@ -27,7 +27,7 @@
 \item "both" - trajectory and NSD side by side
 }}
 
-\item{color_by}{Column to color by (unquoted). Default: strategy for training, id for test.}
+\item{color_by}{Column to color by (unquoted). Default: strategy for profile, id for test.}
 
 \item{colors}{Named vector of colors. If NULL, uses default palette.}
 
@@ -43,14 +43,16 @@ Unified plotting function for mvmt objects. Automatically selects
 plot type based on stage, or use \code{type} argument to specify.
 }
 \examples{
+\dontrun{
 plot(wolf)
-plot(wolf, id = "CZE01")
+plot(wolf, id = "36930")
 plot(wolf_nsd, type = "nsd")
-plot(wolf_nsd, id = "AUT01", type = "both")
+plot(wolf_nsd, id = "29456_seg1", type = "both")
 
 # Plot all - returns list
 plots <- plot(wolf)
-plots$CZE01
-plots$CZE15
+plots[["36930"]]
+plots[["103216"]]
+}
 
 }

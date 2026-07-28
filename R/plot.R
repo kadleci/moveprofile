@@ -13,7 +13,7 @@
 #'     \item "nsd" - NSD time series
 #'     \item "both" - trajectory and NSD side by side
 #'   }
-#' @param color_by Column to color by (unquoted). Default: strategy for training, id for test.
+#' @param color_by Column to color by (unquoted). Default: strategy for profile, id for test.
 #' @param colors Named vector of colors. If NULL, uses default palette.
 #' @param log_scale Logical. Use log scale for NSD? (default: FALSE)
 #' @param ... Additional arguments
@@ -21,15 +21,17 @@
 #' @return A ggplot object (single id) or named list of ggplot objects (all ids)
 #'
 #' @examples
+#' \dontrun{
 #' plot(wolf)
-#' plot(wolf, id = "CZE01")
+#' plot(wolf, id = "36930")
 #' plot(wolf_nsd, type = "nsd")
-#' plot(wolf_nsd, id = "AUT01", type = "both")
+#' plot(wolf_nsd, id = "29456_seg1", type = "both")
 #'
 #' # Plot all - returns list
 #' plots <- plot(wolf)
-#' plots$CZE01
-#' plots$CZE15
+#' plots[["36930"]]
+#' plots[["103216"]]
+#' }
 #'
 #' @export
 #' @method plot mvmt
@@ -136,7 +138,7 @@ plot.mvmt <- function(x,
 filter_by_id <- function(plot_data, id, x) {
   if (is.null(id)) return(plot_data)
 
-  if (isTRUE(attr(x, "training")) && "segment_id" %in% names(plot_data)) {
+  if (isTRUE(attr(x, "profile")) && "segment_id" %in% names(plot_data)) {
     if (id %in% plot_data$segment_id) {
       return(plot_data[plot_data$segment_id == id, ])
     } else if (id %in% plot_data$id) {
@@ -158,7 +160,7 @@ get_color_var <- function(x, color_by, plot_data = NULL) {
     return(rlang::as_name(rlang::enquo(color_by)))
   }
 
-  if (isTRUE(attr(x, "training"))) {
+  if (isTRUE(attr(x, "profile"))) {
     return("strategy")
   }
 

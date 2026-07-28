@@ -1,4 +1,4 @@
-#' Interactive NSD Plot
+﻿#' Interactive NSD Plot
 #'
 #' @description
 #' Creates an interactive plotly visualization of NSD time series.
@@ -7,7 +7,7 @@
 #' @param data An mvmt object (after nsd())
 #' @param id Character. Animal ID to plot. Required.
 #' @param color_by Column to color by. Default: "segment" if available,
-#'   "behavior" for training, or NSD gradient.
+#'   "strategy" for profile, or NSD gradient.
 #' @param colors Named vector of colors. If NULL, uses automatic palette.
 #' @param show_buttons Show Y-axis range selector buttons? (default: TRUE)
 #' @param show_breakpoints Show breakpoint lines? (default: TRUE, if available)
@@ -27,7 +27,9 @@
 #' }
 #'
 #' @examples
-#' wolf |> centroids() |> nsd() |> plot_interactive(id = "CZE01")
+#' \dontrun{
+#' wolf |> centroids() |> nsd() |> plot_interactive(id = "36930")
+#' }
 #'
 #' @export
 plot_interactive <- function(data,
@@ -87,13 +89,13 @@ plot_interactive <- function(data,
   # ---------------------------------------------------------------------------
 
   has_segment <- "segment" %in% names(plot_data)
-  has_behavior <- "behavior" %in% names(plot_data)
+  has_strategy <- "strategy" %in% names(plot_data)
 
   if (is.null(color_by)) {
     if (has_segment) {
       color_var <- "segment"
-    } else if (has_behavior) {
-      color_var <- "behavior"
+    } else if (has_strategy) {
+      color_var <- "strategy"
     } else {
       color_var <- NULL  # Use NSD gradient
     }
@@ -101,21 +103,19 @@ plot_interactive <- function(data,
     color_var <- color_by
   }
 
-  # Default colors
+  # Default colors - auto-assign from palette based on unique values
+  palette <- c(
+    "#3498DB", "#2ECC71", "#F39C12", "#9B59B6",
+    "#E74C3C", "#1ABC9C", "#34495E", "#E67E22",
+    "#95A5A6", "#D35400"
+  )
+
   if (is.null(colors)) {
-    if (!is.null(color_var) && color_var == "behavior") {
-      colors <- c(
-        "residential" = "#2ECC71",
-        "dispersal" = "#3498DB",
-        "floating" = "#F39C12",
-        "migration" = "#9B59B6"
-      )
+    if (!is.null(color_var) && color_var %in% names(plot_data)) {
+      unique_vals <- as.character(unique(plot_data[[color_var]]))
+      colors <- setNames(palette[seq_along(unique_vals)], unique_vals)
     } else {
-      colors <- c(
-        "#3498DB", "#2ECC71", "#F39C12", "#9B59B6",
-        "#E74C3C", "#1ABC9C", "#34495E", "#E67E22",
-        "#95A5A6", "#D35400"
-      )
+      colors <- palette
     }
   }
 
@@ -150,7 +150,7 @@ plot_interactive <- function(data,
       hovertemplate = paste(
         "<b>Day:</b> %{x:.1f}<br>",
         "<b>Date:</b> %{text}<br>",
-        "<b>NSD:</b> %{y:.2f} km²<br>",
+        "<b>NSD:</b> %{y:.2f} km\u00b2<br>",
         "<b>", tools::toTitleCase(color_var), ":</b> %{customdata}<br>",
         "<extra></extra>"
       )
@@ -169,13 +169,13 @@ plot_interactive <- function(data,
         color = ~nsd,
         colorscale = "Viridis",
         showscale = TRUE,
-        colorbar = list(title = "NSD (km²)")
+        colorbar = list(title = "NSD (km\u00b2)")
       ),
       text = ~date_text,
       hovertemplate = paste(
         "<b>Day:</b> %{x:.1f}<br>",
         "<b>Date:</b> %{text}<br>",
-        "<b>NSD:</b> %{y:.2f} km²<br>",
+        "<b>NSD:</b> %{y:.2f} km\u00b2<br>",
         "<extra></extra>"
       )
     )
@@ -258,19 +258,21 @@ plot_interactive <- function(data,
     )
   ))
 
+  title_arg <- if (nzchar(title)) {
+    list(text = paste0("<b>", title, "</b>"), x = 0.95, xanchor = "right")
+  } else {
+    list(text = "", pad = list(t = 0))
+  }
+
   if (show_buttons) {
     p <- p |> plotly::layout(
-      title = list(
-        text = paste0("<b>", title, "</b>"),
-        x = 0.95,
-        xanchor = "right"
-      ),
+      title = title_arg,
       xaxis = list(
         title = "Time (days)",
         rangeslider = list(visible = TRUE)
       ),
       yaxis = list(
-        title = "NSD (km²)",
+        title = "NSD (km\u00b2)",
         type = "linear",
         fixedrange = FALSE,
         range = c(0, y_max)
@@ -291,17 +293,13 @@ plot_interactive <- function(data,
     )
   } else {
     p <- p |> plotly::layout(
-      title = list(
-        text = paste0("<b>", title, "</b>"),
-        x = 0.95,
-        xanchor = "right"
-      ),
+      title = title_arg,
       xaxis = list(
         title = "Time (days)",
         rangeslider = list(visible = TRUE)
       ),
       yaxis = list(
-        title = "NSD (km²)",
+        title = "NSD (km\u00b2)",
         type = "linear",
         fixedrange = FALSE,
         range = c(0, y_max)

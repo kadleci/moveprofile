@@ -14,11 +14,11 @@
 #'
 #' @examples
 #' \dontrun{
-#' results <- classify(segmented, profiles_data, id = "CZE01")
+#' results <- classify(segmented, profiles_data, id = "36930")
 #' classified <- add_class(segmented, results)
 #'
 #' # Still mvmt object - can use plot, convert to amt, etc.
-#' plot(classified, id = "CZE01")
+#' plot(classified, id = "36930")
 #' }
 #'
 #' @export

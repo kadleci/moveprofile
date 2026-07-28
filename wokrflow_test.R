@@ -6,28 +6,23 @@ data("wolf_profiles")
 data("wolf_unknown")
 
 
-devtools::document()
-devtools::load_all()
-devtools::check()
-devtools::build_vignettes()
-
 # CREATE MVMT OBJECTS
 
 # Create reference (profiles) data
-data_training <- mvmt(data = wolf_profiles,
+data_profile <- mvmt(data = wolf_profiles,
                       x = x,
                       y = y,
                       id = id,
                       time = timestamp,
                       crs = 3035,
-                      training = TRUE,
-                      strategy = behavior)
+                      profile = TRUE,
+                      strategy = strategy)
 
 # Create unknown data (remove duplicates first)
 wolf_unknown <- wolf_unknown |>
   distinct(id, timestamp, x, y, .keep_all = TRUE)
 
-data_test <- mvmt(data = wolf_unknown |> filter(id %in% c("CZE01", "CZE15")),
+data_test <- mvmt(data = wolf_unknown,
                   x = x,
                   y = y,
                   id = id,
@@ -35,75 +30,86 @@ data_test <- mvmt(data = wolf_unknown |> filter(id %in% c("CZE01", "CZE15")),
                   crs = 3035)
 
 # Nested summary table (mvmt class); stage = raw
-data_training
+data_profile
 data_test
 
 # Summary for individual animal only
-data_training$AUT01_seg1
-data_test$CZE15
+data_profile[["29456_seg1"]]
+data_test[["103216"]]
 
 # PLOTTING RAW DATA
 plot(data_test)                        # Plot all animals in the dataset
-plot(data_training)
-plot(data_test, id = "CZE01")          # Plot single animal
-plot(data_training, id = "AUT01")      # For training data, also visualizes movement strategies
+plot(data_profile)
+plot(data_test, id = "103216")          # Plot single animal
+plot(data_profile, id = "29456") # For profile data, also visualizes movement strategies
 
 
 # CALCULATE CENTROIDS
 # Create centroids; interval controls aggregation: "daily" or by hours (e.g., 1, 2, 12)
 # stage = centroids
-centroids_training <- centroids(data = data_training,
+centroids_profile <- centroids(data = data_profile,
                                 interval = "daily",
                                 method = "mean")
 
 centroids_test <- centroids(data = data_test,
                             interval = "daily",
                             method = "mean")
-centroids_training
+centroids_profile
 centroids_test
-centroids_test$CZE01
+centroids_test[["103216"]]
 
 
-plot(centroids_training, id = "AUT01")
-plot(centroids_test, id = "CZE01")
+plot(centroids_profile, id = "29456_seg1")
+plot(centroids_test, id = "103216")
 plot(centroids_test)
-plot(centroids_training)
+plot(centroids_profile)
 
 
 # CALCULATE NSD (Net Squared Displacement)
 # Calculate NSD (type = "2D" or "3D"); for 3D, z (elevation or equivalent) is required
 # stage = nsd
-nsd_training <- nsd(centroids_training, type = "2D")
+nsd_profile <- nsd(centroids_profile, type = "2D")
 nsd_test <- nsd(centroids_test, type = "2D")
 
-nsd_training
+nsd_profile
 nsd_test
 
 
 # PLOTTING NSD
 # 3 plot variants: "trajectory" (centroid trajectory), "nsd" (NSD over time), "both"
-plot(nsd_training, id = "AUT01", type = "both")
-plot(nsd_training, id = "AUT01")
-plot(nsd_test, id = "CZE01")
-plot(nsd_test, id = "CZE15", type = "both")
+plot(nsd_profile, id = "29456_seg1", type = "both")
+plot(nsd_profile, id = "29456_seg1")
+plot(nsd_test, id = "36930")
+plot(nsd_test, id = "103216", type = "nsd")
 plot(nsd_test)
 plot(nsd_test, type = "both")
 
 # For animals with large NSD range, use plot_interactive to find suitable bp_range
-plot_interactive(data = nsd_test, id = "CZE15")
+plot_interactive(data = nsd_test, id = "103216")
 
 
 # BREAKPOINT DETECTION
 # Find breakpoints; for animals without multiple strategies, leave bp_range empty
 animal_bp <- nsd_test |>
-  breakpoints(id = "CZE15", plot = TRUE,
+  breakpoints(id = "103216", plot = TRUE,
               bp_range = list(c(150, 220), c(220, 300)),
               step_size = 1,
-              min_points = 10,
+              min_points = 7,
               gap = 1) |>
-  breakpoints(id = "CZE01")
+  breakpoints(id = "36930") |>
+  breakpoints(id = "36933", plot = FALSE,
+              bp_range = list(c(150, 250)),
+              step_size = 1, min_points = 7, gap = 1) |>
+  breakpoints(id = "36929") |>
+  breakpoints(id = "7422", plot = FALSE,
+              bp_range = list(c(40, 80), c(150, 170)),
+              step_size = 1, min_points = 7, gap = 1) |>
+  breakpoints(id = "97869", plot = FALSE,
+              bp_range = list(c(20, 40), c(40, 80)),
+              step_size = 1, min_points = 7, gap = 1)
 
-plot(animal_bp, id = "CZE15")
+plot(animal_bp, id = "103216")
+animal_bp[["103216"]]
 
 # CLASSIFICATION
 # Metrics used for classification
@@ -111,16 +117,16 @@ selected_metrics <- c("slope", "r_squared", "rolling_var",
                       "volatility", "reversal_rate", "autocorrelation")
 
 # Show profile metrics for each strategy (without bootstrapping)
-profiles(nsd_training, metrics = selected_metrics)
+profiles(nsd_profile, metrics = selected_metrics)
 
 # Classification with different bootstrap options:
 # - bootstrap = NULL: no bootstrap
-# - bootstrap = "single": bootstrap training data only
-# - bootstrap = "double": bootstrap both training and test data
+# - bootstrap = "single": bootstrap profile data only
+# - bootstrap = "double": bootstrap both profile and test data
 #
 # If id is NULL, all animals are processed
-# If id = "CZE15", only that animal
-# If id = c("CZE01", "CZE15"), only those 2 animals
+# If id = "103216", only that animal
+# If id = c("36930", "103216"), only those 2 animals
 #
 # automatic = TRUE (default): adds 'class' (best strategy) and 'credibility' columns
 #   - High:    CI of best class does not overlap with any other CI
@@ -130,23 +136,24 @@ profiles(nsd_training, metrics = selected_metrics)
 # automatic = FALSE: class and credibility columns are NA (for fully manual review)
 
 # Without bootstrap
-classify(profiles = nsd_training, unknown_data = animal_bp, id = "CZE01",
+classify(profiles = nsd_profile, unknown_data = animal_bp, id = "36930",
          metrics = selected_metrics, bootstrap = NULL, n_boot = 1000)
 
-# Single bootstrap (training data)
-classify(profiles = nsd_training, unknown_data = animal_bp, id = "CZE01",
+# Single bootstrap (profile data)
+classify(profiles = nsd_profile, unknown_data = animal_bp, id = "36930",
          metrics = selected_metrics, bootstrap = "single", n_boot = 1000)
 
-# Double bootstrap (training + test data)
-classify(profiles = nsd_training, unknown_data = animal_bp, id = "CZE01",
+# Double bootstrap (profile + test data)
+classify(profiles = nsd_profile, unknown_data = animal_bp, id = "36930",
          metrics = selected_metrics, bootstrap = "double", n_boot = 100)
 
 # Multiple animals
-classify(profiles = nsd_training, unknown_data = animal_bp, id = c("CZE01", "CZE15"),
-         metrics = selected_metrics, bootstrap = "double", n_boot = 100)
+classify(profiles = nsd_profile, unknown_data = animal_bp,
+         id = c("36930", "103216"),
+         metrics = selected_metrics, bootstrap = "double", n_boot = 10)
 
 # All animals
-results <- classify(profiles = nsd_training, unknown_data = animal_bp,
+results <- classify(profiles = nsd_profile, unknown_data = animal_bp,
                     metrics = selected_metrics, bootstrap = "double", n_boot = 100)
 
 
@@ -157,9 +164,9 @@ final <- review(results)
 # Add classification to GPS data
 gps_classified <- add_class(animal_bp, results = results)
 
-plot(gps_classified, id = "CZE15", type = "both")
+plot(gps_classified, id = "103216", type = "both")
 
 # CONVERT TO AMT TRACK
 # Convert mvmt object to amt track for further analysis
 library(amt)
-track_CZE01 <- mvmt_to_amt(data = gps_classified, id = "CZE01")
+track_36930 <- mvmt_to_amt(data = gps_classified, id = "36930")

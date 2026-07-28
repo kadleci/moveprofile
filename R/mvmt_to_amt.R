@@ -19,7 +19,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' track <- mvmt_to_amt(segmented, id = "CZE01")
+#' track <- mvmt_to_amt(segmented, id = "36930")
 #'
 #' # Now use amt functions
 #' track |> amt::hr_kde()

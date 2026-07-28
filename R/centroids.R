@@ -19,11 +19,13 @@
 #' @return An mvmt object with stage = "centroids"
 #'
 #' @examples
+#' \dontrun{
 #' wolf |> centroids()
 #' wolf |> centroids(interval = "daily")
 #' wolf |> centroids(interval = 1)
 #' wolf |> centroids(interval = 6)
 #' wolf |> centroids(method = "mean")
+#' }
 #'
 #' @export
 centroids <- function(data, interval = "day", method = "mean") {
@@ -74,7 +76,7 @@ centroids <- function(data, interval = "day", method = "mean") {
   new_summary$n <- sapply(new_data_list, nrow)
 
   # Rebuild mvmt object
-  if (isTRUE(attr(data, "training"))) {
+  if (isTRUE(attr(data, "profile"))) {
     ids_list <- setNames(new_data_list, new_summary$segment_id)
   } else {
     ids_list <- setNames(new_data_list, new_summary$id)
@@ -93,8 +95,8 @@ centroids <- function(data, interval = "day", method = "mean") {
     result,
     class = "mvmt",
     crs = attr(data, "crs"),
-    training = attr(data, "training"),
-    behaviors = attr(data, "behaviors"),
+    profile = attr(data, "profile"),
+    strategies = attr(data, "strategies"),
     stage = "centroids",
     interval = interval_label,
     created = attr(data, "created")

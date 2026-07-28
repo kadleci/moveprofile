@@ -49,7 +49,8 @@ Supports bootstrap confidence intervals.
 \details{
 Available metrics (NSD-based):
 \itemize{
-\item slope - linear trend of NSD
+\item slope - linear trend of NSD (signed)
+\item slope_abs - absolute value of linear trend of NSD
 \item r_squared - R² of linear model
 \item nsd_cv - coefficient of variation (normalized)
 \item rolling_var - mean rolling variance
@@ -59,10 +60,12 @@ Available metrics (NSD-based):
 }
 }
 \examples{
+\dontrun{
 # Classify ALL animals without bootstrap
 classify(unknown_data, profiles, bootstrap = NULL)
 
 # Classify specific animal with bootstrap
-classify(unknown_data, profiles, id = "CZE01", bootstrap = "single", n_boot = 1000)
+classify(unknown_data, profiles, id = "36930", bootstrap = "single", n_boot = 1000)
+}
 
 }

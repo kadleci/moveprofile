@@ -33,8 +33,10 @@
 #' }
 #'
 #' @examples
+#' \dontrun{
 #' wolf |> centroids() |> nsd()
 #' wolf |> centroids() |> nsd(z = elevation, type = "3D")
+#' }
 #'
 #' @export
 nsd <- function(data, z = NULL, type = "2D") {
@@ -69,7 +71,7 @@ nsd <- function(data, z = NULL, type = "2D") {
   summary_tbl <- data$.summary
 
   # For reference data, calculate reference points per animal (not segment)
-  if (isTRUE(attr(data, "training"))) {
+  if (isTRUE(attr(data, "profile"))) {
     # Get unique animal IDs
     animal_ids <- unique(summary_tbl$id)
 
@@ -134,7 +136,7 @@ nsd <- function(data, z = NULL, type = "2D") {
   new_summary$data <- new_data_list
 
   # Rebuild mvmt object
-  if (isTRUE(attr(data, "training"))) {
+  if (isTRUE(attr(data, "profile"))) {
     ids_list <- setNames(new_data_list, new_summary$segment_id)
   } else {
     ids_list <- setNames(new_data_list, new_summary$id)
@@ -146,8 +148,8 @@ nsd <- function(data, z = NULL, type = "2D") {
     result,
     class = "mvmt",
     crs = attr(data, "crs"),
-    training = attr(data, "training"),
-    behaviors = attr(data, "behaviors"),
+    profile = attr(data, "profile"),
+    strategies = attr(data, "strategies"),
     stage = "nsd",
     interval = attr(data, "interval"),
     nsd_type = type,

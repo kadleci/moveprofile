@@ -43,7 +43,9 @@ Units depend on input CRS:
 }
 }
 \examples{
+\dontrun{
 wolf |> centroids() |> nsd()
 wolf |> centroids() |> nsd(z = elevation, type = "3D")
+}
 
 }
