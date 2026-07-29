@@ -18,32 +18,182 @@ knitr::opts_chunk$set(
 <!-- badges: start -->
 <!-- badges: end -->
 
-Profile-based classification of animal movement strategies using GPS tracking data.
+**moveprofile** provides tools for classifying animal movement strategies from GPS tracking data. It implements a profile-based approach: reference segments with known strategies define metric profiles (using Net Squared Displacement metrics), which are then compared to unknown trajectories via bootstrap classification.
 
-## Overview
+## Key features
 
-**moveprofile** implements a framework for classifying animal movement into behavioral strategies using Net Squared Displacement (NSD) metrics with bootstrap confidence intervals.
+- Flexible strategy definitions — any categories meaningful for your species
+- Bootstrap confidence intervals (single or double) for uncertainty quantification
+- Interpretable metric profiles showing which movement characteristics drive classification
+- Interactive NSD plot for visual breakpoint placement
+- Integration with the [amt](https://cran.r-project.org/package=amt) package
 
 ## Installation
 
-You can install the development version of moveprofile like so:
-
-``` r
+```r
 devtools::install_github("kadleci/moveprofile")
 ```
 
-## Example
+## Workflow
 
-```{r example}
-library(moveprofile)
+The package follows a six-step pipeline:
 
-data("wolf_unknown", package = "moveprofile")
-wolf <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y, crs = 3035)
-wolf |> centroids() |> nsd()
 ```
+GPS data → mvmt object → centroids → NSD → breakpoints → classify → review
+```
+
+### Step 1: Create mvmt objects
+
+You need two separate objects: **profile data** (expert-annotated segments with known strategies) and **test data** (animals to classify).
+
+```{r objects, message = FALSE}
+library(moveprofile)
+library(dplyr)
+
+# Reference profiles — strategy column defines known behavioural categories
+data_profile <- mvmt(
+  data    = wolf_profiles,
+  id      = id,
+  time    = timestamp,
+  x       = x,
+  y       = y,
+  crs     = 3035,
+  profile  = TRUE,
+  strategy = strategy
+)
+
+# Unknown animals to classify
+data_test <- mvmt(
+  data = wolf_unknown |> filter(id %in% c("36930", "103216")),
+  id   = id,
+  time = timestamp,
+  x    = x,
+  y    = y,
+  crs  = 3035
+)
+
+data_profile
+data_test
+```
+
+Individual animals are accessed by ID. Because IDs may start with a number, use `[[` instead of `$`:
+
+```{r access, eval = FALSE}
+data_test[["36930"]]        # test animal
+data_profile[["29456_seg1"]] # profile segment (format: animalID_seg#)
+```
+
+### Step 2 & 3: Centroids and NSD
+
+```{r nsd, message = FALSE}
+nsd_profile <- data_profile |>
+  centroids(interval = "daily", method = "mean") |>
+  nsd(type = "2D")
+
+nsd_test <- data_test |>
+  centroids(interval = "daily", method = "mean") |>
+  nsd(type = "2D")
+```
+
+For species with faster behavioural transitions (e.g. migratory birds), use shorter centroid intervals:
+
+```{r centroids-birds, eval = FALSE}
+centroids(data_lapwing, interval = 12, method = "median")
+```
+
+### Step 4: Breakpoint detection
+
+Use the interactive NSD plot to identify where strategy transitions occur, then pass search ranges to `breakpoints()`:
+
+```{r breakpoints-demo, eval = FALSE}
+plot_interactive(nsd_test, id = "103216")  # zoom to find transition days
+```
+
+```{r breakpoints, message = FALSE}
+animal_bp <- nsd_test |>
+  breakpoints(
+    id       = "103216",
+    bp_range = list(c(150, 220), c(220, 300)),
+    step_size = 1,
+    min_points = 10,
+    gap      = 1,
+    plot     = FALSE
+  ) |>
+  breakpoints(id = "36930", plot = FALSE)  # single strategy — no range needed
+```
+
+Multiple animals are processed by piping `breakpoints()` calls.
+
+### Step 5: Classification
+
+```{r classify, message = FALSE}
+selected_metrics <- c("slope", "r_squared", "rolling_var",
+                      "volatility", "reversal_rate", "autocorrelation")
+
+# View strategy profiles
+profiles(nsd_profile, metrics = selected_metrics)
+```
+
+```{r classify-run, echo = FALSE, message = FALSE}
+results <- classify(
+  profiles     = nsd_profile,
+  unknown_data = animal_bp,
+  metrics      = selected_metrics,
+  bootstrap    = "single",
+  n_boot       = 100,
+  verbose      = FALSE
+)
+results
+```
+
+```{r classify-show, eval = FALSE}
+results <- classify(
+  profiles     = nsd_profile,
+  unknown_data = animal_bp,
+  metrics      = selected_metrics,
+  bootstrap    = "double",  # or "single" or NULL
+  n_boot       = 100
+)
+```
+
+Three bootstrap options:
+
+| Option | Description | Output |
+|--------|-------------|--------|
+| `NULL` | No bootstrap | `"73.3%"` |
+| `"single"` | Resample reference profiles only | `"81.1% [63.1%, 99.4%]"` |
+| `"double"` | Resample both reference and unknown | `"82.4% [70.1%, 90.3%]"` |
+
+### Step 6: Review and assign
+
+`classify()` automatically assigns the most probable strategy and evaluates credibility. For manual override:
+
+```{r review, eval = FALSE}
+final <- review(results)
+```
+
+Add classifications back to GPS data:
+
+```{r add-class}
+gps_classified <- add_class(animal_bp, results = results)
+plot(gps_classified, id = "103216", type = "both")
+```
+
+## Case studies
+
+The package includes data from two empirical applications:
+
+| Dataset | Species | Strategies |
+|---------|---------|------------|
+| `wolf_profiles` / `wolf_unknown` | Grey wolf (*Canis lupus*) | residential, floating, dispersal |
+| — | Northern lapwing (*Vanellus vanellus*) | residency, floating, migration |
+
+Coordinates in the included datasets have been shifted to protect sensitive species locations; relative movement patterns are fully preserved.
+
+## Further reading
+
+See `vignette("introduction", package = "moveprofile")` for a full worked example including practical recommendations on profile data requirements, centroid interval selection, and metric choice.
 
 ## License
 
 GPL-3
-
-You'll still need to render `README.Rmd` regularly, to keep `README.md` up-to-date. `devtools::build_readme()` is handy for this.
