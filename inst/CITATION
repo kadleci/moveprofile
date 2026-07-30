@@ -1,0 +1,21 @@
+bibentry(
+  bibtype  = "Article",
+  title    = "Segmentation and profile-based classification of movement strategies from animal tracking data",
+  author   = c(
+    person("Ivo", "Kadlec"),
+    person("Johannes", "Signer"),
+    person("Martin", "Sládeček"),
+    person("Miroslav", "Kutal"),
+    person("Martin", "Duľa"),
+    person("Aldin", "Selimović"),
+    person("Vendula", "Meissner-Hylanová"),
+    person("Norman", "Stier"),
+    person("Lucie", "Burešová Pešková"),
+    person("Vojtěch", "Barták"),
+    person("Aleš", "Vorel")
+  ),
+  journal  = "bioRxiv",
+  year     = 2026,
+  doi      = "10.64898/2026.05.13.724011",
+  note     = "Preprint"
+)
