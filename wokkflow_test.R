@@ -5,7 +5,6 @@ library(moveprofile)
 data("wolf_profiles")
 data("wolf_unknown")
 
-
 # CREATE MVMT OBJECTS
 
 # Create reference (profiles) data
