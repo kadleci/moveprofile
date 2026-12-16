@@ -18,20 +18,22 @@ knitr::opts_chunk$set(
 <!-- badges: start -->
 <!-- badges: end -->
 
-**moveprofile** provides tools for classifying animal movement strategies from GPS tracking data. It implements a profile-based approach: reference segments with known strategies define metric profiles (using Net Squared Displacement metrics), which are then compared to unknown trajectories via bootstrap classification.
+**moveprofile** provides tools for segmenting animal tracking data and classifying the segments into movement phases, such as residency, floating, dispersal or migration. It implements a profile-based approach: reference segments with phases labelled by experts define metric profiles (using Net Squared Displacement metrics), which are then compared to unknown segments via bootstrap classification.
 
 ## Key features
 
-- Flexible strategy definitions — any categories meaningful for your species
+- Flexible phase definitions: any categories meaningful for your species
 - Bootstrap confidence intervals (single or double) for uncertainty quantification
 - Interpretable metric profiles showing which movement characteristics drive classification
 - Interactive NSD plot for visual breakpoint placement
+- Choice of the reference location of NSD (e.g. excluding the first days after capture)
+- User-defined metrics (experimental)
 - Integration with the [amt](https://cran.r-project.org/package=amt) package
 
 ## Installation
 
 ```r
-devtools::install_github("kadleci/moveprofile")
+devtools::install_github("kadleci/moveprofile", build_vignettes = TRUE)
 ```
 
 ## Workflow
@@ -44,13 +46,13 @@ GPS data → mvmt object → centroids → NSD → breakpoints → classify → 
 
 ### Step 1: Create mvmt objects
 
-You need two separate objects: **profile data** (expert-annotated segments with known strategies) and **test data** (animals to classify).
+You need two separate objects: **profile data** (expert-annotated segments with known movement phases) and **test data** (animals to classify).
 
 ```{r objects, message = FALSE}
 library(moveprofile)
 library(dplyr)
 
-# Reference profiles — strategy column defines known behavioural categories
+# Reference profiles: the strategy column holds the known movement phases
 data_profile <- mvmt(
   data    = wolf_profiles,
   id      = id,
@@ -101,9 +103,16 @@ For species with faster behavioural transitions (e.g. migratory birds), use shor
 centroids(data_lapwing, interval = 12, method = "median")
 ```
 
+By default, NSD is calculated from the first position of each track. The reference location can be changed; it only affects segmentation:
+
+```{r nsd-reference, eval = FALSE}
+nsd(centroids_test, skip_days = 7)   # remove the first 7 days after capture
+nsd(centroids_test, ref_period = 7)  # centroid of the first 7 days
+```
+
 ### Step 4: Breakpoint detection
 
-Use the interactive NSD plot to identify where strategy transitions occur, then pass search ranges to `breakpoints()`:
+Use the interactive NSD plot to identify where transitions between phases occur, then pass search ranges to `breakpoints()`:
 
 ```{r breakpoints-demo, eval = FALSE}
 plot_interactive(nsd_test, id = "103216")  # zoom to find transition days
@@ -113,13 +122,13 @@ plot_interactive(nsd_test, id = "103216")  # zoom to find transition days
 animal_bp <- nsd_test |>
   breakpoints(
     id       = "103216",
-    bp_range = list(c(150, 220), c(220, 300)),
+    bp_range = list(c(150, 180), c(220, 300)),
     step_size = 1,
-    min_points = 10,
+    min_points = 7,
     gap      = 1,
     plot     = FALSE
   ) |>
-  breakpoints(id = "36930", plot = FALSE)  # single strategy — no range needed
+  breakpoints(id = "36930", plot = FALSE)  # single phase, no range needed
 ```
 
 Multiple animals are processed by piping `breakpoints()` calls.
@@ -127,10 +136,10 @@ Multiple animals are processed by piping `breakpoints()` calls.
 ### Step 5: Classification
 
 ```{r classify, message = FALSE}
-selected_metrics <- c("slope", "r_squared", "rolling_var",
-                      "volatility", "reversal_rate", "autocorrelation")
+selected_metrics <- c("slope", "r_squared", "rolling_sd",
+                      "reversal_rate", "autocorrelation")
 
-# View strategy profiles
+# View profiles of the movement phases
 profiles(nsd_profile, metrics = selected_metrics)
 ```
 
@@ -156,6 +165,8 @@ results <- classify(
 )
 ```
 
+Metrics are calculated from NSD relative to the first position of each segment. Avoid strongly correlated metrics, which effectively receive double weight; in the wolf data, `rolling_sd` and `volatility` were strongly correlated, so only `rolling_sd` is used. Own metrics can be added with `custom_metrics` (experimental, see the vignette).
+
 Three bootstrap options:
 
 | Option | Description | Output |
@@ -166,7 +177,7 @@ Three bootstrap options:
 
 ### Step 6: Review and assign
 
-`classify()` automatically assigns the most probable strategy and evaluates credibility. For manual override:
+`classify()` automatically assigns the most probable phase and evaluates credibility (High, Medium, Low, Unclear). For manual override:
 
 ```{r review, eval = FALSE}
 final <- review(results)
@@ -183,16 +194,22 @@ plot(gps_classified, id = "103216", type = "both")
 
 The package includes data from two empirical applications:
 
-| Dataset | Species | Strategies |
+| Dataset | Species | Movement phases |
 |---------|---------|------------|
-| `wolf_profiles` / `wolf_unknown` | Grey wolf (*Canis lupus*) | residential, floating, dispersal |
-| — | Northern lapwing (*Vanellus vanellus*) | residency, floating, migration |
+| `wolf_profiles` / `wolf_unknown` | Grey wolf (*Canis lupus*) | residency (coded `residential`), floating, dispersal |
+| not included | Northern lapwing (*Vanellus vanellus*) | residency, floating, migration |
 
 Coordinates in the included datasets have been shifted to protect sensitive species locations; relative movement patterns are fully preserved.
 
 ## Further reading
 
 See `vignette("introduction", package = "moveprofile")` for a full worked example including practical recommendations on profile data requirements, centroid interval selection, and metric choice.
+
+A complete example script of the workflow is included in the package:
+
+```r
+file.edit(system.file("examples/workflow_example.R", package = "moveprofile"))
+```
 
 ## License
 

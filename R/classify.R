@@ -17,23 +17,52 @@
 #'   }
 #' @param n_boot Number of bootstrap iterations (default: 100).
 #'   For "double" bootstrap, used for both outer and inner loops.
+#' @param nsd_ref Reference point of NSD used to calculate the metrics:
+#'   \itemize{
+#'     \item "segment_start" - first position of each segment (default).
+#'       Metrics describe movement within the segment, independent of how far
+#'       the segment lies from the start of the track.
+#'     \item "track" - NSD as calculated by [nsd()], from the start of the
+#'       track (behaviour of earlier package versions)
+#'   }
+#'   Segmentation always uses NSD from the start of the track. The same
+#'   reference is applied to reference profiles and unknown segments.
+#' @param custom_metrics Named list of user-defined metric functions
+#'   (experimental). Each function takes the positions of one segment (a data
+#'   frame with columns `timestamp`, `x`, `y`, `t_days` and `nsd`, sorted by
+#'   time, NSD relative to the reference set by `nsd_ref`) and returns a
+#'   single number. Custom metrics are used together with the built-in ones
+#'   and included in the bootstrap. Use the same functions in [profiles()].
 #' @param automatic Logical. If TRUE (default), automatically assigns the most probable class and calculates credibility.
 #' @param verbose Print progress? (default: TRUE)
 #'
 #' @return A tibble with classification results per segment, including 'id' column.
 #'
 #' @details
-#' Available metrics (NSD-based):
+#' Available metrics (NSD-based, NSD in km²):
 #' \itemize{
-#'   \item slope - linear trend of NSD (signed)
-#'   \item slope_abs - absolute value of linear trend of NSD
-#'   \item r_squared - R² of linear model
-#'   \item nsd_cv - coefficient of variation (normalized)
-#'   \item rolling_var - mean rolling variance
-#'   \item volatility - mean absolute change
-#'   \item reversal_rate - direction change frequency (0-1)
-#'   \item autocorrelation - lag-1 autocorrelation (-1 to 1)
+#'   \item slope - slope of the linear regression NSD ~ time (km²/day, signed)
+#'   \item slope_abs - absolute value of slope (km²/day)
+#'   \item r_squared - R² of the same regression (0-1)
+#'   \item rolling_sd - log(1 + mean rolling SD of NSD); rolling window of
+#'     min(10, n/3) positions. Log scale (unitless)
+#'   \item volatility - log(1 + mean absolute change of NSD between consecutive
+#'     positions). Log scale (unitless)
+#'   \item reversal_rate - proportion of direction changes of NSD (0-1)
+#'   \item autocorrelation - lag-1 autocorrelation of NSD (-1 to 1)
 #' }
+#' rolling_sd and volatility measure the dispersion of NSD and scale with the
+#' square of the distances moved, so their values within a strategy can span
+#' several orders of magnitude. They are therefore calculated on the log
+#' scale, log(1 + x), which compares differences as ratios and keeps a few
+#' segments with large movements from inflating the profile of a strategy.
+#'
+#' Custom metrics (experimental) are passed as a named list of functions in
+#' `custom_metrics`. Their names can be used in `metrics` like the built-in
+#' metrics; with `metrics = NULL`, all built-in and custom metrics are used.
+#' Custom metrics may describe properties of the trajectory other than NSD,
+#' such as distance travelled, speed or the radius of gyration. Consider their
+#' scale: metrics that scale with squared distances are best log-transformed.
 #'
 #' @examples
 #' \dontrun{
@@ -42,6 +71,16 @@
 #'
 #' # Classify specific animal with bootstrap
 #' classify(unknown_data, profiles, id = "36930", bootstrap = "single", n_boot = 1000)
+#'
+#' # Custom metric: radius of gyration around the segment centroid (km)
+#' my_metrics <- list(
+#'   rog = function(seg) {
+#'     sqrt(mean((seg$x - mean(seg$x))^2 + (seg$y - mean(seg$y))^2)) / 1000
+#'   }
+#' )
+#' classify(unknown_data, profiles,
+#'          metrics = c("slope", "r_squared", "rolling_sd", "reversal_rate", "rog"),
+#'          custom_metrics = my_metrics)
 #' }
 #'
 #' @export
@@ -51,6 +90,8 @@ classify <- function(unknown_data,
                      metrics = NULL,
                      bootstrap = "single",
                      n_boot = 100,
+                     nsd_ref = "segment_start",
+                     custom_metrics = NULL,
                      automatic = TRUE,
                      verbose = TRUE) {
 
@@ -103,24 +144,22 @@ classify <- function(unknown_data,
     stop("No segments found. Run breakpoints() first.", call. = FALSE)
   }
 
+  # Validate NSD reference
+  nsd_ref <- match.arg(nsd_ref, c("segment_start", "track"))
+
+  if (nsd_ref != "track" && identical(attr(unknown_data, "nsd_type"), "3D")) {
+    warning("nsd_ref = 'segment_start' is implemented for 2D NSD only; ",
+            "using nsd_ref = 'track' for 3D NSD.", call. = FALSE)
+    nsd_ref <- "track"
+  }
+
   # Validate bootstrap argument
   if (!is.null(bootstrap)) {
     bootstrap <- match.arg(bootstrap, c("single", "double"))
   }
 
-  # Default metrics
-  all_metrics <- c("slope", "slope_abs", "r_squared", "nsd_cv",
-                   "rolling_var", "volatility", "reversal_rate", "autocorrelation")
-
-  if (is.null(metrics)) {
-    metrics <- all_metrics
-  } else {
-    invalid <- setdiff(metrics, all_metrics)
-    if (length(invalid) > 0) {
-      stop("Unknown metrics: ", paste(invalid, collapse = ", "),
-           "\nAvailable: ", paste(all_metrics, collapse = ", "), call. = FALSE)
-    }
-  }
+  # Metrics to use (built-in and custom)
+  metrics <- check_metrics_internal(metrics, custom_metrics)
 
   # ═══════════════════════════════════════════════════════════════════════════
   # GET DATA & PREPARE PROFILES (Done ONCE for all animals)
@@ -128,6 +167,14 @@ classify <- function(unknown_data,
 
   # Get profile data with strategy
   profiles_full <- mvmt_data(profiles)
+
+  # Re-reference NSD within each reference segment
+  if (nsd_ref != "track") {
+    profiles_full <- profiles_full |>
+      dplyr::group_split(segment_id) |>
+      lapply(rereference_nsd, nsd_ref = nsd_ref) |>
+      dplyr::bind_rows()
+  }
 
   # Get unique strategies (as character, not factor)
   strategies <- as.character(unique(profiles_full$strategy))
@@ -151,7 +198,7 @@ classify <- function(unknown_data,
 
   profile_metrics_list <- lapply(segment_ids, function(sid) {
     seg <- profiles_full[profiles_full$segment_id == sid, ]
-    seg_metrics <- calculate_metrics_internal(seg, metrics)
+    seg_metrics <- calculate_metrics_internal(seg, metrics, custom_metrics)
     seg_metrics$segment_id <- sid
     seg_metrics$strategy <- as.character(seg$strategy[1])
     seg_metrics
@@ -214,6 +261,7 @@ classify <- function(unknown_data,
       if (verbose) cat("  Processing:", seg, "\n")
 
       seg_data <- animal_data[animal_data$segment == seg, ]
+      seg_data <- rereference_nsd(seg_data, nsd_ref = nsd_ref)
 
       # Check minimum points
       if (nrow(seg_data) < 5) {
@@ -243,10 +291,10 @@ classify <- function(unknown_data,
       if (is.null(bootstrap)) {
 
         # Calculate profiles from reference data
-        profiles_computed <- profiles_internal(profiles_full, metrics)
+        profiles_computed <- profiles_internal(profiles_full, metrics, custom_metrics)
 
         # Calculate metrics for unknown segment
-        seg_metrics <- calculate_metrics_internal(seg_data, metrics)
+        seg_metrics <- calculate_metrics_internal(seg_data, metrics, custom_metrics)
 
         # Classify using Z-score distance
         result <- classify_zscore(seg_metrics, profiles_computed, strategies)
@@ -278,7 +326,7 @@ classify <- function(unknown_data,
       if (bootstrap == "single") {
 
         # Calculate metrics for unknown segment ONCE (fixed)
-        unknown_metrics <- calculate_metrics_internal(seg_data, metrics)
+        unknown_metrics <- calculate_metrics_internal(seg_data, metrics, custom_metrics)
         unknown_vector <- as.numeric(unknown_metrics[1, ])
         names(unknown_vector) <- names(unknown_metrics)
 
@@ -320,7 +368,8 @@ classify <- function(unknown_data,
 
           # Resample unknown segment
           unknown_resampled <- seg_data[sample(nrow(seg_data), replace = TRUE), ]
-          unknown_metrics_boot <- calculate_metrics_internal(unknown_resampled, metrics)
+          unknown_metrics_boot <- calculate_metrics_internal(unknown_resampled, metrics,
+                                                             custom_metrics)
           unknown_vector_boot <- as.numeric(unknown_metrics_boot[1, ])
           names(unknown_vector_boot) <- names(unknown_metrics_boot)
 
@@ -457,9 +506,62 @@ classify <- function(unknown_data,
 # INTERNAL FUNCTIONS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+#' Re-reference NSD within a segment
+#' @noRd
+rereference_nsd <- function(data, nsd_ref = "segment_start") {
+
+  if (nsd_ref == "track") {
+    return(data)
+  }
+
+  data <- data[order(data$timestamp), ]
+  data$nsd <- ((data$x - data$x[1])^2 + (data$y - data$y[1])^2) / 1e6
+  data
+}
+
+
+#' Check metric names and custom metric functions
+#'
+#' Returns the metrics to use: all built-in and custom metrics if `metrics`
+#' is NULL.
+#' @noRd
+check_metrics_internal <- function(metrics, custom_metrics = NULL) {
+
+  builtin <- c("slope", "slope_abs", "r_squared", "rolling_sd",
+               "volatility", "reversal_rate", "autocorrelation")
+
+  if (!is.null(custom_metrics)) {
+    if (!is.list(custom_metrics) || is.null(names(custom_metrics)) ||
+        any(names(custom_metrics) == "") ||
+        !all(vapply(custom_metrics, is.function, logical(1)))) {
+      stop("custom_metrics must be a named list of functions.", call. = FALSE)
+    }
+    clash <- intersect(names(custom_metrics), builtin)
+    if (length(clash) > 0) {
+      stop("custom_metrics must not use names of built-in metrics: ",
+           paste(clash, collapse = ", "), call. = FALSE)
+    }
+  }
+
+  available <- c(builtin, names(custom_metrics))
+
+  if (is.null(metrics)) {
+    return(available)
+  }
+
+  invalid <- setdiff(metrics, available)
+  if (length(invalid) > 0) {
+    stop("Unknown metrics: ", paste(invalid, collapse = ", "),
+         "\nAvailable: ", paste(available, collapse = ", "), call. = FALSE)
+  }
+
+  metrics
+}
+
+
 #' Calculate metrics for a segment
 #' @noRd
-calculate_metrics_internal <- function(data, metrics) {
+calculate_metrics_internal <- function(data, metrics, custom_metrics = NULL) {
 
   # Ensure sorted by time
   data <- data[order(data$t_days), ]
@@ -482,38 +584,27 @@ calculate_metrics_internal <- function(data, metrics) {
     result$r_squared <- summary(model)$r.squared
   }
 
-  # NSD_CV - coefficient of variation
-  if ("nsd_cv" %in% metrics) {
-    nsd_mean <- mean(nsd, na.rm = TRUE)
-    nsd_sd <- sd(nsd, na.rm = TRUE)
-    if (!is.na(nsd_mean) && nsd_mean > 0 && !is.na(nsd_sd)) {
-      result$nsd_cv <- nsd_sd / nsd_mean
-    } else {
-      result$nsd_cv <- NA_real_
-    }
-  }
-
-  # ROLLING_VAR - mean rolling variance
-  if ("rolling_var" %in% metrics) {
+  # ROLLING_SD - mean rolling SD of NSD, log scale
+  if ("rolling_sd" %in% metrics) {
     window_size <- min(10, floor(n / 3))
     if (window_size >= 3) {
-      rolling_var_vec <- zoo::rollapply(
+      rolling_sd_vec <- zoo::rollapply(
         nsd,
         width = window_size,
-        FUN = var,
+        FUN = sd,
         fill = NA,
         align = "center"
       )
-      result$rolling_var <- mean(rolling_var_vec, na.rm = TRUE)
+      result$rolling_sd <- log1p(mean(rolling_sd_vec, na.rm = TRUE))
     } else {
-      result$rolling_var <- NA_real_
+      result$rolling_sd <- NA_real_
     }
   }
 
-  # VOLATILITY - mean absolute change
+  # VOLATILITY - mean absolute change of NSD, log scale
   if ("volatility" %in% metrics) {
     differences <- diff(nsd)
-    result$volatility <- mean(abs(differences), na.rm = TRUE)
+    result$volatility <- log1p(mean(abs(differences), na.rm = TRUE))
   }
 
   # REVERSAL_RATE - direction change frequency
@@ -546,7 +637,19 @@ calculate_metrics_internal <- function(data, metrics) {
     }
   }
 
-  as.data.frame(result)
+  # CUSTOM METRICS - user-defined functions of the segment positions
+  for (m in intersect(metrics, names(custom_metrics))) {
+    value <- tryCatch(custom_metrics[[m]](data), error = function(e) {
+      stop("Custom metric '", m, "' failed: ", conditionMessage(e), call. = FALSE)
+    })
+    if (!is.numeric(value) || length(value) != 1) {
+      stop("Custom metric '", m, "' must return a single number.", call. = FALSE)
+    }
+    result[[m]] <- as.numeric(value)
+  }
+
+  # Keep the order of metrics
+  as.data.frame(result)[, metrics, drop = FALSE]
 }
 
 

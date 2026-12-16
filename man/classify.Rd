@@ -11,6 +11,8 @@ classify(
   metrics = NULL,
   bootstrap = "single",
   n_boot = 100,
+  nsd_ref = "segment_start",
+  custom_metrics = NULL,
   automatic = TRUE,
   verbose = TRUE
 )
@@ -35,6 +37,24 @@ If NULL (default), classifies all animals in unknown_data.}
 \item{n_boot}{Number of bootstrap iterations (default: 100).
 For "double" bootstrap, used for both outer and inner loops.}
 
+\item{nsd_ref}{Reference point of NSD used to calculate the metrics:
+\itemize{
+\item "segment_start" - first position of each segment (default).
+Metrics describe movement within the segment, independent of how far
+the segment lies from the start of the track.
+\item "track" - NSD as calculated by \code{\link[=nsd]{nsd()}}, from the start of the
+track (behaviour of earlier package versions)
+}
+Segmentation always uses NSD from the start of the track. The same
+reference is applied to reference profiles and unknown segments.}
+
+\item{custom_metrics}{Named list of user-defined metric functions
+(experimental). Each function takes the positions of one segment (a data
+frame with columns \code{timestamp}, \code{x}, \code{y}, \code{t_days} and \code{nsd}, sorted by
+time, NSD relative to the reference set by \code{nsd_ref}) and returns a
+single number. Custom metrics are used together with the built-in ones
+and included in the bootstrap. Use the same functions in \code{\link[=profiles]{profiles()}}.}
+
 \item{automatic}{Logical. If TRUE (default), automatically assigns the most probable class and calculates credibility.}
 
 \item{verbose}{Print progress? (default: TRUE)}
@@ -47,17 +67,30 @@ Classifies movement segments using profile-based distance approach.
 Supports bootstrap confidence intervals.
 }
 \details{
-Available metrics (NSD-based):
+Available metrics (NSD-based, NSD in km²):
 \itemize{
-\item slope - linear trend of NSD (signed)
-\item slope_abs - absolute value of linear trend of NSD
-\item r_squared - R² of linear model
-\item nsd_cv - coefficient of variation (normalized)
-\item rolling_var - mean rolling variance
-\item volatility - mean absolute change
-\item reversal_rate - direction change frequency (0-1)
-\item autocorrelation - lag-1 autocorrelation (-1 to 1)
+\item slope - slope of the linear regression NSD ~ time (km²/day, signed)
+\item slope_abs - absolute value of slope (km²/day)
+\item r_squared - R² of the same regression (0-1)
+\item rolling_sd - log(1 + mean rolling SD of NSD); rolling window of
+min(10, n/3) positions. Log scale (unitless)
+\item volatility - log(1 + mean absolute change of NSD between consecutive
+positions). Log scale (unitless)
+\item reversal_rate - proportion of direction changes of NSD (0-1)
+\item autocorrelation - lag-1 autocorrelation of NSD (-1 to 1)
 }
+rolling_sd and volatility measure the dispersion of NSD and scale with the
+square of the distances moved, so their values within a strategy can span
+several orders of magnitude. They are therefore calculated on the log
+scale, log(1 + x), which compares differences as ratios and keeps a few
+segments with large movements from inflating the profile of a strategy.
+
+Custom metrics (experimental) are passed as a named list of functions in
+\code{custom_metrics}. Their names can be used in \code{metrics} like the built-in
+metrics; with \code{metrics = NULL}, all built-in and custom metrics are used.
+Custom metrics may describe properties of the trajectory other than NSD,
+such as distance travelled, speed or the radius of gyration. Consider their
+scale: metrics that scale with squared distances are best log-transformed.
 }
 \examples{
 \dontrun{
@@ -66,6 +99,16 @@ classify(unknown_data, profiles, bootstrap = NULL)
 
 # Classify specific animal with bootstrap
 classify(unknown_data, profiles, id = "36930", bootstrap = "single", n_boot = 1000)
+
+# Custom metric: radius of gyration around the segment centroid (km)
+my_metrics <- list(
+  rog = function(seg) {
+    sqrt(mean((seg$x - mean(seg$x))^2 + (seg$y - mean(seg$y))^2)) / 1000
+  }
+)
+classify(unknown_data, profiles,
+         metrics = c("slope", "r_squared", "rolling_sd", "reversal_rate", "rog"),
+         custom_metrics = my_metrics)
 }
 
 }

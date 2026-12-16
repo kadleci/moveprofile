@@ -58,7 +58,7 @@ knitr::include_graphics("Fig_workflow.png")
 
 ```{r install, eval = FALSE}
 # Install from GitHub
-devtools::install_github("kadleci/moveprofile")
+devtools::install_github("kadleci/moveprofile", build_vignettes = TRUE)
 ```
 
 ```{r setup, message = FALSE, warning = FALSE}
@@ -106,10 +106,10 @@ The optimal centroid interval depends on species movement dynamics:
 Not all metrics contribute equally across species. Examine profile data distributions to identify informative metrics:
 
 - **slope** and **autocorrelation**: dominate dispersal/migration detection
-- **rolling_var** and **volatility**: essential for residential vs. floating discrimination
+- **rolling_sd** and **volatility**: essential for residential vs. floating discrimination
 - **reversal_rate**: captures oscillatory patterns characteristic of residency
 
-The recommended core set of four metrics (slope, rolling_var, volatility, reversal_rate) typically provides effective discrimination across most systems.
+The recommended core set of four metrics (slope, rolling_sd, volatility, reversal_rate) typically provides effective discrimination across most systems.
 
 ## Step 1: Create mvmt Objects
 
@@ -238,6 +238,32 @@ nsd_test <- nsd(centroids_test, type = "2D")
 nsd_test
 ```
 
+### Reference Location
+
+By default, NSD is calculated from the first position of each track. Because the starting location can influence NSD, two options change the reference:
+
+- `skip_days` removes the first days of each track, for example positions affected by capture and collaring. Time (`t_days`) then starts at the first retained position, so `bp_range` in `breakpoints()` refers to days after the skipped period.
+- `ref_period` uses the centroid (mean position) of a chosen period as the reference: the first N days of the track, a calendar period for all animals (two dates), or a period for each animal (a data frame with columns `id`, `from` and `to`), such as the first winter of a migratory ungulate.
+
+```{r nsd-reference, eval = FALSE}
+# Remove the first 7 days after capture
+nsd(centroids_test, skip_days = 7)
+
+# Reference = centroid of the first 7 days
+nsd(centroids_test, ref_period = 7)
+
+# Reference = centroid of a calendar period, the same for all animals
+nsd(centroids_test, ref_period = as.Date(c("2024-12-01", "2025-02-28")))
+
+# Reference = centroid of a period chosen for each animal
+ref <- data.frame(id = "103216",
+                  from = as.Date("2024-12-01"),
+                  to = as.Date("2025-02-28"))
+nsd(centroids_test, ref_period = ref)
+```
+
+The reference location only affects segmentation. Movement metrics are calculated from NSD relative to the first position of each segment (see Step 5).
+
 ### Plotting NSD
 
 Three plot types are available:
@@ -303,7 +329,7 @@ animal_bp
 View the metric profiles for each movement strategy:
 
 ```{r profiles}
-selected_metrics <- c("slope", "r_squared", "rolling_var",
+selected_metrics <- c("slope", "r_squared", "rolling_sd",
                       "volatility", "reversal_rate", "autocorrelation")
 
 profiles(nsd_profile, metrics = selected_metrics)
@@ -318,25 +344,52 @@ The framework extracts NSD-based metrics that capture different aspects of movem
 | `slope` | Linear trend of NSD over time (signed) | Positive = directional movement away; Near zero = residency |
 | `slope_abs` | Absolute value of linear NSD trend | Magnitude of directional movement, regardless of direction |
 | `r_squared` | R² of linear model | High = consistent directional trend; Low = variable movement |
-| `rolling_var` | Mean variance over sliding window | High = unstable/exploratory; Low = consistent behaviour |
-| `volatility` | Mean absolute change between consecutive NSD | High = erratic movement; Low = smooth trajectories |
+| `rolling_sd` | log(1 + mean SD of NSD over sliding window) | High = unstable/exploratory; Low = consistent behaviour |
+| `volatility` | log(1 + mean absolute change between consecutive NSD) | High = erratic movement; Low = smooth trajectories |
 | `reversal_rate` | Proportion of directional changes | High = oscillatory (residency); Low = unidirectional |
 | `autocorrelation` | Lag-1 autocorrelation | High = persistent movement; Low = random changes |
 
 **Recommended core metrics** (effective across most systems):
 
 ```{r metrics-core, eval = FALSE}
-selected_metrics <- c("slope", "rolling_var", "volatility", "reversal_rate")
+selected_metrics <- c("slope", "rolling_sd", "volatility", "reversal_rate")
 ```
 
 **Extended set** (if needed for finer discrimination):
 
 ```{r metrics-extended, eval = FALSE}
-selected_metrics <- c("slope", "r_squared", "rolling_var",
+selected_metrics <- c("slope", "r_squared", "rolling_sd",
                       "volatility", "reversal_rate", "autocorrelation")
 ```
 
 **Tip**: Examine metric distributions in your profile data using `profiles()` to identify which metrics provide the best separation between your behavioural categories.
+
+### Custom Metrics (Experimental)
+
+Besides the built-in NSD metrics, you can define your own metrics as a named list of functions and pass it to `custom_metrics` in both `profiles()` and `classify()`. Each function receives the positions of one segment (columns `timestamp`, `x`, `y`, `t_days` and `nsd`, sorted by time) and returns a single number. Custom metrics can describe properties of the trajectory that NSD does not capture, such as distance travelled, speed or the radius of gyration. They are used together with the built-in metrics, including in the bootstrap.
+
+```{r custom-metrics, eval = FALSE}
+my_metrics <- list(
+  # Radius of gyration around the segment centroid (km)
+  rog = function(seg) {
+    sqrt(mean((seg$x - mean(seg$x))^2 + (seg$y - mean(seg$y))^2)) / 1000
+  },
+  # Mean daily distance travelled (km per day)
+  speed = function(seg) {
+    sum(sqrt(diff(seg$x)^2 + diff(seg$y)^2)) / 1000 / diff(range(seg$t_days))
+  }
+)
+
+my_selection <- c("slope", "rolling_sd", "reversal_rate", "rog")
+
+profiles(nsd_profile, metrics = my_selection, custom_metrics = my_metrics)
+
+classify(animal_bp, nsd_profile,
+         metrics = my_selection,
+         custom_metrics = my_metrics)
+```
+
+This option is new and should be used with care. Check the scale of a custom metric: metrics that scale with squared distances are best log-transformed, so that a few segments with large values do not dominate the profile standard deviations.
 
 ### Classify Segments
 
@@ -529,7 +582,7 @@ segmented <- nsd_test |>
   breakpoints(id = "36930")
 
 # 5. Classify
-metrics <- c("slope", "r_squared", "rolling_var",
+metrics <- c("slope", "r_squared", "rolling_sd",
              "volatility", "reversal_rate", "autocorrelation")
 
 results <- classify(unknown_data = segmented, profiles = nsd_prof,

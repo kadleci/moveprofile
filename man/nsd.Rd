@@ -4,7 +4,7 @@
 \alias{nsd}
 \title{Calculate Net Squared Displacement (NSD)}
 \usage{
-nsd(data, z = NULL, type = "2D")
+nsd(data, z = NULL, type = "2D", skip_days = 0, ref_period = NULL)
 }
 \arguments{
 \item{data}{An mvmt object (ideally after centroids())}
@@ -16,25 +16,54 @@ nsd(data, z = NULL, type = "2D")
 \item "2D" - standard NSD using x, y (default)
 \item "3D" - includes elevation: x, y, z
 }}
+
+\item{skip_days}{Number of days removed from the start of each animal's
+track before NSD is calculated (default: 0). Use it to exclude
+positions affected by capture and collaring. Time (\code{t_days}) then
+starts at the first retained position, so \code{bp_range} in
+\code{\link[=breakpoints]{breakpoints()}} refers to days after the skipped period.}
+
+\item{ref_period}{Reference position of NSD (default: \code{NULL}, the first
+retained position). Alternatively, the centroid (mean position) of a
+chosen period is used:
+\itemize{
+\item a single number: the first \code{ref_period} days of the retained
+track (e.g. \code{7} for the first week);
+\item two dates (\code{Date} or \code{POSIXct}): the same calendar period for
+all animals; animals without positions in the period use the
+first retained position (with a warning);
+\item a data frame with columns \code{id}, \code{from} and \code{to}: a period for
+each animal (e.g. its first winter). Animals not listed use the
+first retained position.
+}
+The period only defines the reference position; time (\code{t_days}) still
+starts at the first retained position.}
 }
 \value{
 An mvmt object with stage = "nsd" and nsd column added
 }
 \description{
-Calculates NSD from the first position for each animal.
-For reference data, NSD is calculated from the first position of
-the entire animal trajectory (not per segment).
+Calculates NSD for each animal from a reference position, by default the
+first position of the track. For reference data, NSD is calculated from the
+start of the entire animal trajectory (not per segment).
 Supports both 2D (x, y) and 3D (x, y, z) calculations.
 }
 \details{
-NSD is calculated as squared Euclidean distance from the first position:
+NSD is calculated as squared Euclidean distance from the reference position
+(x₀, y₀, z₀):
 \itemize{
 \item 2D: NSD = (x - x₀)² + (y - y₀)²
 \item 3D: NSD = (x - x₀)² + (y - y₀)² + (z - z₀)²
 }
 
+With a reference period, NSD at the start of the track is usually not zero.
+The reference position only affects segmentation; movement metrics in
+\code{\link[=profiles]{profiles()}} and \code{\link[=classify]{classify()}} are calculated from NSD relative to the first
+position of each segment.
+
 For reference data with multiple segments per animal, NSD and t_days
-are calculated from the first position of the first segment (continuous).
+are calculated from the start of the first segment (continuous), and
+\code{skip_days} and \code{ref_period} are applied to the animal's trajectory.
 
 Units depend on input CRS:
 \itemize{
@@ -45,6 +74,9 @@ Units depend on input CRS:
 \examples{
 \dontrun{
 wolf |> centroids() |> nsd()
+wolf |> centroids() |> nsd(skip_days = 7)
+wolf |> centroids() |> nsd(ref_period = 7)
+wolf |> centroids() |> nsd(ref_period = as.Date(c("2024-01-01", "2024-02-28")))
 wolf |> centroids() |> nsd(z = elevation, type = "3D")
 }
 

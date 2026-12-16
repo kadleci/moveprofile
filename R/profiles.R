@@ -6,29 +6,29 @@
 #'
 #' @param data An mvmt object (reference data, after nsd())
 #' @param metrics Character vector of metrics to use. Default: all available.
+#' @param nsd_ref Reference point of NSD used to calculate the metrics
+#'   ("segment_start", default, or "track"). See [classify()].
+#' @param custom_metrics Named list of user-defined metric functions
+#'   (experimental). See [classify()]. The same functions must be passed to
+#'   [classify()].
 #'
 #' @return A tibble with profiles (mean, sd for each strategy and metric)
 #'
 #' @details
-#' Available metrics (NSD-based):
-#' \itemize{
-#'   \item slope - linear trend of NSD
-#'   \item r_squared - R² of linear model
-#'   \item nsd_cv - coefficient of variation (normalized)
-#'   \item rolling_var - mean rolling variance
-#'   \item volatility - mean absolute change
-#'   \item reversal_rate - direction change frequency (0-1)
-#'   \item autocorrelation - lag-1 autocorrelation (-1 to 1)
-#' }
+#' Available metrics: slope, slope_abs, r_squared, rolling_sd, volatility,
+#' reversal_rate, autocorrelation, plus the names of `custom_metrics`.
+#' rolling_sd and volatility are on the log scale, log(1 + x). See
+#' [classify()] for definitions, units and an example of a custom metric.
 #'
 #' @examples
 #' \dontrun{
 #' profiles(reference_data)
-#' profiles(reference_data, metrics = c("slope", "volatility", "nsd_cv"))
+#' profiles(reference_data, metrics = c("slope", "r_squared", "volatility"))
 #' }
 #'
 #' @export
-profiles <- function(data, metrics = NULL) {
+profiles <- function(data, metrics = NULL, nsd_ref = "segment_start",
+                     custom_metrics = NULL) {
 
   # Validation
   if (!inherits(data, "mvmt")) {
@@ -45,25 +45,24 @@ profiles <- function(data, metrics = NULL) {
     stop("Run nsd() first. Current stage: ", stage, call. = FALSE)
   }
 
-  # Default metrics (nsd_range removed - not normalized, scale-dependent)
-  all_metrics <- c("slope", "slope_abs", "r_squared", "nsd_cv",
-                   "rolling_var", "volatility", "reversal_rate", "autocorrelation")
+  # Metrics to use (built-in and custom)
+  metrics <- check_metrics_internal(metrics, custom_metrics)
 
-  if (is.null(metrics)) {
-    metrics <- all_metrics
-  } else {
-    invalid <- setdiff(metrics, all_metrics)
-    if (length(invalid) > 0) {
-      stop("Unknown metrics: ", paste(invalid, collapse = ", "),
-           "\nAvailable: ", paste(all_metrics, collapse = ", "), call. = FALSE)
-    }
-  }
+  nsd_ref <- match.arg(nsd_ref, c("segment_start", "track"))
 
   # Get reference profile data
   profiles_full <- mvmt_data(data)
 
+  # Re-reference NSD within each reference segment
+  if (nsd_ref != "track") {
+    profiles_full <- profiles_full |>
+      dplyr::group_split(segment_id) |>
+      lapply(rereference_nsd, nsd_ref = nsd_ref) |>
+      dplyr::bind_rows()
+  }
+
   # Calculate profiles using internal function
-  profiles_list <- profiles_internal(profiles_full, metrics)
+  profiles_list <- profiles_internal(profiles_full, metrics, custom_metrics)
 
   # Convert to tidy tibble
   results <- lapply(names(profiles_list), function(strat) {
@@ -94,7 +93,7 @@ profiles <- function(data, metrics = NULL) {
 
 #' Calculate profiles from reference data (internal)
 #' @noRd
-profiles_internal <- function(profiles_data, metrics) {
+profiles_internal <- function(profiles_data, metrics, custom_metrics = NULL) {
 
   strategies <- as.character(unique(profiles_data$strategy))
   segment_ids <- unique(profiles_data$segment_id)
@@ -102,7 +101,7 @@ profiles_internal <- function(profiles_data, metrics) {
   # Calculate metrics for each reference segment
   all_metrics <- lapply(segment_ids, function(sid) {
     seg_data <- profiles_data[profiles_data$segment_id == sid, ]
-    seg_metrics <- calculate_metrics_internal(seg_data, metrics)
+    seg_metrics <- calculate_metrics_internal(seg_data, metrics, custom_metrics)
     seg_metrics$segment_id <- sid
     seg_metrics$strategy <- as.character(seg_data$strategy[1])
     seg_metrics

@@ -7,28 +7,31 @@
 
 <!-- badges: end -->
 
-**moveprofile** provides tools for classifying animal movement
-strategies from GPS tracking data. It implements a profile-based
-approach: reference segments with known strategies define metric
-profiles (using Net Squared Displacement metrics), which are then
-compared to unknown trajectories via bootstrap classification.
+**moveprofile** provides tools for segmenting animal tracking data and
+classifying the segments into movement phases, such as residency,
+floating, dispersal or migration. It implements a profile-based
+approach: reference segments with phases labelled by experts define
+metric profiles (using Net Squared Displacement metrics), which are then
+compared to unknown segments via bootstrap classification.
 
 ## Key features
 
-- Flexible strategy definitions — any categories meaningful for your
-  species
+- Flexible phase definitions: any categories meaningful for your species
 - Bootstrap confidence intervals (single or double) for uncertainty
   quantification
 - Interpretable metric profiles showing which movement characteristics
   drive classification
 - Interactive NSD plot for visual breakpoint placement
+- Choice of the reference location of NSD (e.g. excluding the first days
+  after capture)
+- User-defined metrics (experimental)
 - Integration with the [amt](https://cran.r-project.org/package=amt)
   package
 
 ## Installation
 
 ``` r
-devtools::install_github("kadleci/moveprofile")
+devtools::install_github("kadleci/moveprofile", build_vignettes = TRUE)
 ```
 
 ## Workflow
@@ -40,14 +43,15 @@ The package follows a six-step pipeline:
 ### Step 1: Create mvmt objects
 
 You need two separate objects: **profile data** (expert-annotated
-segments with known strategies) and **test data** (animals to classify).
+segments with known movement phases) and **test data** (animals to
+classify).
 
 ``` r
 library(moveprofile)
 library(dplyr)
 #> Warning: package 'dplyr' was built under R version 4.4.3
 
-# Reference profiles — strategy column defines known behavioural categories
+# Reference profiles: the strategy column holds the known movement phases
 data_profile <- mvmt(
   data    = wolf_profiles,
   id      = id,
@@ -131,10 +135,18 @@ use shorter centroid intervals:
 centroids(data_lapwing, interval = 12, method = "median")
 ```
 
+By default, NSD is calculated from the first position of each track. The
+reference location can be changed; it only affects segmentation:
+
+``` r
+nsd(centroids_test, skip_days = 7)   # remove the first 7 days after capture
+nsd(centroids_test, ref_period = 7)  # centroid of the first 7 days
+```
+
 ### Step 4: Breakpoint detection
 
-Use the interactive NSD plot to identify where strategy transitions
-occur, then pass search ranges to `breakpoints()`:
+Use the interactive NSD plot to identify where transitions between
+phases occur, then pass search ranges to `breakpoints()`:
 
 ``` r
 plot_interactive(nsd_test, id = "103216")  # zoom to find transition days
@@ -144,22 +156,22 @@ plot_interactive(nsd_test, id = "103216")  # zoom to find transition days
 animal_bp <- nsd_test |>
   breakpoints(
     id       = "103216",
-    bp_range = list(c(150, 220), c(220, 300)),
+    bp_range = list(c(150, 180), c(220, 300)),
     step_size = 1,
-    min_points = 10,
+    min_points = 7,
     gap      = 1,
     plot     = FALSE
   ) |>
-  breakpoints(id = "36930", plot = FALSE)  # single strategy — no range needed
+  breakpoints(id = "36930", plot = FALSE)  # single phase, no range needed
 #> Processing: 103216 
 #> Points: 358 
 #> Searching for 2 breakpoint(s)
-#> Testing 5748 combinations
-#> Successful fits: 5696 / 5748 
-#> Best breakpoints: 183, 220 
+#> Testing 2511 combinations
+#> Successful fits: 2511 / 2511 
+#> Best breakpoints: 180, 220 
 #> Segment distribution:
-#>    segment1 : 184 points
-#>    segment2 : 37 points
+#>    segment1 : 181 points
+#>    segment2 : 40 points
 #>    segment3 : 137 points
 #> Processing: 36930 
 #> No breakpoints requested - single segment
@@ -170,41 +182,38 @@ Multiple animals are processed by piping `breakpoints()` calls.
 ### Step 5: Classification
 
 ``` r
-selected_metrics <- c("slope", "r_squared", "rolling_var",
-                      "volatility", "reversal_rate", "autocorrelation")
+selected_metrics <- c("slope", "r_squared", "rolling_sd",
+                      "reversal_rate", "autocorrelation")
 
-# View strategy profiles
+# View profiles of the movement phases
 profiles(nsd_profile, metrics = selected_metrics)
-#> # A tibble: 18 × 5
-#>    strategy    n_segments metric              mean      sd
-#>    <chr>            <int> <chr>              <dbl>   <dbl>
-#>  1 floating             5 slope            1.50e+0 2.51e+0
-#>  2 floating             5 r_squared        4.86e-2 4.43e-2
-#>  3 floating             5 rolling_var      1.68e+6 2.87e+6
-#>  4 floating             5 volatility       6.03e+2 8.34e+2
-#>  5 floating             5 reversal_rate    4.95e-1 6.99e-2
-#>  6 floating             5 autocorrelation  6.55e-1 1.53e-1
-#>  7 residential         13 slope           -1.89e-1 7.38e-1
-#>  8 residential         13 r_squared        3.74e-2 4.08e-2
-#>  9 residential         13 rolling_var      4.35e+4 9.72e+4
-#> 10 residential         13 volatility       8.88e+1 1.32e+2
-#> 11 residential         13 reversal_rate    5.91e-1 5.38e-2
-#> 12 residential         13 autocorrelation  3.59e-1 2.16e-1
-#> 13 dispersal            5 slope            2.96e+3 2.96e+3
-#> 14 dispersal            5 r_squared        8.59e-1 6.29e-2
-#> 15 dispersal            5 rolling_var      2.11e+8 3.37e+8
-#> 16 dispersal            5 volatility       3.77e+3 4.10e+3
-#> 17 dispersal            5 reversal_rate    3.18e-1 1.09e-1
-#> 18 dispersal            5 autocorrelation  8.85e-1 3.24e-2
+#> # A tibble: 15 × 5
+#>    strategy    n_segments metric               mean        sd
+#>    <chr>            <int> <chr>               <dbl>     <dbl>
+#>  1 floating             5 slope              1.34      2.54  
+#>  2 floating             5 r_squared          0.0511    0.0412
+#>  3 floating             5 rolling_sd         5.68      0.670 
+#>  4 floating             5 reversal_rate      0.492     0.0550
+#>  5 floating             5 autocorrelation    0.636     0.157 
+#>  6 residential         13 slope              0.0279    0.220 
+#>  7 residential         13 r_squared          0.0529    0.0488
+#>  8 residential         13 rolling_sd         3.33      0.859 
+#>  9 residential         13 reversal_rate      0.594     0.0566
+#> 10 residential         13 autocorrelation    0.331     0.201 
+#> 11 dispersal            5 slope           2798.     3100.    
+#> 12 dispersal            5 r_squared          0.856     0.0665
+#> 13 dispersal            5 rolling_sd         8.47      1.37  
+#> 14 dispersal            5 reversal_rate      0.276     0.100 
+#> 15 dispersal            5 autocorrelation    0.889     0.0289
 ```
 
     #> # A tibble: 4 × 9
     #>   id     segment  t_start    t_end      class   credibility floating residential
     #>   <chr>  <chr>    <date>     <date>     <chr>   <chr>       <chr>    <chr>      
-    #> 1 103216 segment1 2024-10-22 2025-04-23 reside… High        30.8% [… 69.0% [50.…
-    #> 2 103216 segment2 2025-04-24 2025-05-30 disper… High        0.9% [0… 0.0% [0.0%…
-    #> 3 103216 segment3 2025-05-31 2025-10-14 floati… High        88.0% [… 7.1% [0.0%…
-    #> 4 36930  segment1 2020-11-30 2021-07-08 reside… Medium      37.6% [… 61.8% [41.…
+    #> 1 103216 segment1 2024-10-22 2025-04-20 reside… High        19.7% [… 80.3% [59.…
+    #> 2 103216 segment2 2025-04-21 2025-05-30 disper… High        2.1% [0… 0.0% [0.0%…
+    #> 3 103216 segment3 2025-05-31 2025-10-14 floati… Low         57.1% [… 41.7% [24.…
+    #> 4 36930  segment1 2020-11-30 2021-07-08 reside… High        19.3% [… 80.6% [65.…
     #> # ℹ 1 more variable: dispersal <chr>
 
 ``` r
@@ -217,6 +226,12 @@ results <- classify(
 )
 ```
 
+Metrics are calculated from NSD relative to the first position of each
+segment. Avoid strongly correlated metrics, which effectively receive
+double weight; in the wolf data, `rolling_sd` and `volatility` were
+strongly correlated, so only `rolling_sd` is used. Own metrics can be
+added with `custom_metrics` (experimental, see the vignette).
+
 Three bootstrap options:
 
 | Option     | Description                         | Output                   |
@@ -227,8 +242,8 @@ Three bootstrap options:
 
 ### Step 6: Review and assign
 
-`classify()` automatically assigns the most probable strategy and
-evaluates credibility. For manual override:
+`classify()` automatically assigns the most probable phase and evaluates
+credibility (High, Medium, Low, Unclear). For manual override:
 
 ``` r
 final <- review(results)
@@ -247,10 +262,10 @@ plot(gps_classified, id = "103216", type = "both")
 
 The package includes data from two empirical applications:
 
-| Dataset | Species | Strategies |
+| Dataset | Species | Movement phases |
 |----|----|----|
-| `wolf_profiles` / `wolf_unknown` | Grey wolf (*Canis lupus*) | residential, floating, dispersal |
-| — | Northern lapwing (*Vanellus vanellus*) | residency, floating, migration |
+| `wolf_profiles` / `wolf_unknown` | Grey wolf (*Canis lupus*) | residency (coded `residential`), floating, dispersal |
+| not included | Northern lapwing (*Vanellus vanellus*) | residency, floating, migration |
 
 Coordinates in the included datasets have been shifted to protect
 sensitive species locations; relative movement patterns are fully
@@ -261,6 +276,12 @@ preserved.
 See `vignette("introduction", package = "moveprofile")` for a full
 worked example including practical recommendations on profile data
 requirements, centroid interval selection, and metric choice.
+
+A complete example script of the workflow is included in the package:
+
+``` r
+file.edit(system.file("examples/workflow_example.R", package = "moveprofile"))
+```
 
 ## License
 

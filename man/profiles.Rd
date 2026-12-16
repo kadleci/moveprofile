@@ -4,12 +4,24 @@
 \alias{profiles}
 \title{Calculate movement strategy profiles from reference profile data}
 \usage{
-profiles(data, metrics = NULL)
+profiles(
+  data,
+  metrics = NULL,
+  nsd_ref = "segment_start",
+  custom_metrics = NULL
+)
 }
 \arguments{
 \item{data}{An mvmt object (reference data, after nsd())}
 
 \item{metrics}{Character vector of metrics to use. Default: all available.}
+
+\item{nsd_ref}{Reference point of NSD used to calculate the metrics
+("segment_start", default, or "track"). See \code{\link[=classify]{classify()}}.}
+
+\item{custom_metrics}{Named list of user-defined metric functions
+(experimental). See \code{\link[=classify]{classify()}}. The same functions must be passed to
+\code{\link[=classify]{classify()}}.}
 }
 \value{
 A tibble with profiles (mean, sd for each strategy and metric)
@@ -19,21 +31,15 @@ Calculates mean and standard deviation of metrics for each strategy
 from reference profile data. Used as reference for classification.
 }
 \details{
-Available metrics (NSD-based):
-\itemize{
-\item slope - linear trend of NSD
-\item r_squared - R² of linear model
-\item nsd_cv - coefficient of variation (normalized)
-\item rolling_var - mean rolling variance
-\item volatility - mean absolute change
-\item reversal_rate - direction change frequency (0-1)
-\item autocorrelation - lag-1 autocorrelation (-1 to 1)
-}
+Available metrics: slope, slope_abs, r_squared, rolling_sd, volatility,
+reversal_rate, autocorrelation, plus the names of \code{custom_metrics}.
+rolling_sd and volatility are on the log scale, log(1 + x). See
+\code{\link[=classify]{classify()}} for definitions, units and an example of a custom metric.
 }
 \examples{
 \dontrun{
 profiles(reference_data)
-profiles(reference_data, metrics = c("slope", "volatility", "nsd_cv"))
+profiles(reference_data, metrics = c("slope", "r_squared", "volatility"))
 }
 
 }
