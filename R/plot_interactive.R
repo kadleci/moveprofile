@@ -7,7 +7,7 @@
 #' @param data An mvmt object (after nsd())
 #' @param id Character. Animal ID to plot. Required.
 #' @param color_by Column to color by. Default: "segment" if available,
-#'   "strategy" for profile, or NSD gradient.
+#'   "phase" for profile, or NSD gradient.
 #' @param colors Named vector of colors. If NULL, uses automatic palette.
 #' @param show_buttons Show Y-axis range selector buttons? (default: TRUE)
 #' @param show_breakpoints Show breakpoint lines? (default: TRUE, if available)
@@ -89,13 +89,13 @@ plot_interactive <- function(data,
   # ---------------------------------------------------------------------------
 
   has_segment <- "segment" %in% names(plot_data)
-  has_strategy <- "strategy" %in% names(plot_data)
+  has_phase <- "phase" %in% names(plot_data)
 
   if (is.null(color_by)) {
     if (has_segment) {
       color_var <- "segment"
-    } else if (has_strategy) {
-      color_var <- "strategy"
+    } else if (has_phase) {
+      color_var <- "phase"
     } else {
       color_var <- NULL  # Use NSD gradient
     }

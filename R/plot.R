@@ -13,7 +13,7 @@
 #'     \item "nsd" - NSD time series
 #'     \item "both" - trajectory and NSD side by side
 #'   }
-#' @param color_by Column to color by (unquoted). Default: strategy for profile, id for test.
+#' @param color_by Column to color by (unquoted). Default: phase for profile, id for test.
 #' @param colors Named vector of colors. If NULL, uses default palette.
 #' @param log_scale Logical. Use log scale for NSD? (default: FALSE)
 #' @param ... Additional arguments
@@ -161,7 +161,7 @@ get_color_var <- function(x, color_by, plot_data = NULL) {
   }
 
   if (isTRUE(attr(x, "profile"))) {
-    return("strategy")
+    return("phase")
   }
 
   # For classified data - use classification
@@ -186,8 +186,8 @@ get_colors <- function(colors, color_var = NULL, plot_data = NULL) {
     return(colors)
   }
 
-  # Default strategy colors
-  strategy_colors <- c(
+  # Default phase colors
+  phase_colors <- c(
     "residential" = "#2ECC71",
     "dispersal" = "#3498DB",
     "floating" = "#F39C12",
@@ -195,9 +195,9 @@ get_colors <- function(colors, color_var = NULL, plot_data = NULL) {
     "unassigned" = "#95A5A6"
   )
 
-  # If coloring by strategy or classification, use strategy colors
-  if (!is.null(color_var) && color_var %in% c("strategy", "classification")) {
-    return(strategy_colors)
+  # If coloring by phase or classification, use phase colors
+  if (!is.null(color_var) && color_var %in% c("phase", "classification")) {
+    return(phase_colors)
   }
 
   # For segments or id, generate dynamic colors
@@ -218,7 +218,7 @@ get_colors <- function(colors, color_var = NULL, plot_data = NULL) {
   }
 
   # Fallback
-  strategy_colors
+  phase_colors
 }
 
 
@@ -278,11 +278,11 @@ plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = T
       stroke = 0.8
     )
 
-  # Add scale - with labels for strategy or classification
-  if (color_var %in% c("strategy", "classification")) {
+  # Add scale - with labels for phase or classification
+  if (color_var %in% c("phase", "classification")) {
     p <- p + ggplot2::scale_fill_manual(
       values = colors,
-      name = "Strategy",
+      name = "Movement phase",
       labels = c(
         "residential" = "Residency",
         "dispersal" = "Dispersal",
@@ -346,11 +346,11 @@ plot_nsd_internal <- function(plot_data, id, color_var, colors, log_scale, show_
       stroke = 0.8
     )
 
-  # Add scale - with labels for strategy or classification
-  if (color_var %in% c("strategy", "classification")) {
+  # Add scale - with labels for phase or classification
+  if (color_var %in% c("phase", "classification")) {
     p <- p + ggplot2::scale_fill_manual(
       values = colors,
-      name = "Strategy",
+      name = "Movement phase",
       labels = c(
         "residential" = "Residency",
         "dispersal" = "Dispersal",

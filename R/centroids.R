@@ -96,7 +96,7 @@ centroids <- function(data, interval = "day", method = "mean") {
     class = "mvmt",
     crs = attr(data, "crs"),
     profile = attr(data, "profile"),
-    strategies = attr(data, "strategies"),
+    phases = attr(data, "phases"),
     stage = "centroids",
     interval = interval_label,
     created = attr(data, "created")

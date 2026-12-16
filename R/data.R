@@ -1,6 +1,6 @@
 #' Wolf GPS tracking data - reference dataset
 #'
-#' GPS tracking data from wolves with expert-annotated movement strategies.
+#' GPS tracking data from wolves with expert-annotated movement phases.
 #' Used as reference data (profiles) for profile-based classification.
 #'
 #' Coordinates have been shifted to protect sensitive species locations.
@@ -12,7 +12,7 @@
 #'   \item{timestamp}{POSIXct. Date and time of GPS fix.}
 #'   \item{x}{Numeric. Easting coordinate (meters, shifted to origin). Original CRS: EPSG 3035.}
 #'   \item{y}{Numeric. Northing coordinate (meters, shifted to origin). Original CRS: EPSG 3035.}
-#'   \item{strategy}{Character. Expert-assigned movement strategy: \code{"residential"},
+#'   \item{phase}{Character. Expert-assigned movement phase: \code{"residential"},
 #'     \code{"dispersal"}, or \code{"floating"}.}
 #' }
 #'
@@ -22,13 +22,13 @@
 #' @examples
 #' data(wolf_profiles)
 #' head(wolf_profiles)
-#' table(wolf_profiles$strategy)
+#' table(wolf_profiles$phase)
 "wolf_profiles"
 
 
 #' Wolf GPS tracking data - unknown dataset
 #'
-#' GPS tracking data from wolves with unknown movement strategies,
+#' GPS tracking data from wolves with unknown movement phases,
 #' to be classified using the \code{\link{classify}} function.
 #'
 #' Coordinates have been shifted to protect sensitive species locations.

@@ -11,7 +11,7 @@ A data frame with the following columns:
 \item{timestamp}{POSIXct. Date and time of GPS fix.}
 \item{x}{Numeric. Easting coordinate (meters, shifted to origin). Original CRS: EPSG 3035.}
 \item{y}{Numeric. Northing coordinate (meters, shifted to origin). Original CRS: EPSG 3035.}
-\item{strategy}{Character. Expert-assigned movement strategy: \code{"residential"},
+\item{phase}{Character. Expert-assigned movement phase: \code{"residential"},
 \code{"dispersal"}, or \code{"floating"}.}
 }
 }
@@ -23,7 +23,7 @@ of animal tracking data. \emph{Methods in Ecology and Evolution}.
 wolf_profiles
 }
 \description{
-GPS tracking data from wolves with expert-annotated movement strategies.
+GPS tracking data from wolves with expert-annotated movement phases.
 Used as reference data (profiles) for profile-based classification.
 }
 \details{
@@ -33,6 +33,6 @@ Relative movement patterns are fully preserved.
 \examples{
 data(wolf_profiles)
 head(wolf_profiles)
-table(wolf_profiles$strategy)
+table(wolf_profiles$phase)
 }
 \keyword{datasets}

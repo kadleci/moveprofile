@@ -21,7 +21,7 @@ of animal tracking data. \emph{Methods in Ecology and Evolution}.
 wolf_unknown
 }
 \description{
-GPS tracking data from wolves with unknown movement strategies,
+GPS tracking data from wolves with unknown movement phases,
 to be classified using the \code{\link{classify}} function.
 }
 \details{

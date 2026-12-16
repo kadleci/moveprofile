@@ -12,8 +12,9 @@ mvmt(
   y = y,
   crs = 4326,
   profile = FALSE,
-  strategy = NULL,
-  min_seg_points = NULL
+  phase = NULL,
+  min_seg_points = NULL,
+  strategy = NULL
 )
 }
 \arguments{
@@ -30,14 +31,17 @@ mvmt(
 \item{crs}{Coordinate reference system. EPSG code (default: 4326 for WGS84)}
 
 \item{profile}{Logical. Is this profile data with known movement
-strategies? (default: FALSE)}
+phases? (default: FALSE)}
 
-\item{strategy}{Column containing movement strategies (unquoted).
+\item{phase}{Column containing movement phases (unquoted).
 Required when profile = TRUE}
 
 \item{min_seg_points}{Integer. Minimum number of positions per profile
 segment. Segments shorter than this are dropped before analysis.
 Only applies when profile = TRUE. (default: NULL — no filtering)}
+
+\item{strategy}{Deprecated, use \code{phase}. Kept for compatibility with
+version 0.1.0.}
 }
 \value{
 An object of class "mvmt" with GPS data accessible via \verb{$id} syntax.
@@ -52,9 +56,9 @@ Data is stored in a list structure with GPS data accessible via \verb{$id} synta
 wolf <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y, crs = 3035)
 wolf[["36930"]]
 
-# Reference (profiles) data with strategy labels
+# Reference (profiles) data with phase labels
 wolf_ref <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
-                 crs = 3035, profile = TRUE, strategy = strategy)
+                 crs = 3035, profile = TRUE, phase = phase)
 wolf_ref[["29456_seg1"]]
 }
 

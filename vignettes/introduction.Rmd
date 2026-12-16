@@ -18,13 +18,13 @@ knitr::opts_chunk$set(
 
 ## Overview
 
-The **moveprofile** package provides tools for classifying animal movement strategies using GPS tracking data. It implements a profile-based approach using Net Squared Displacement (NSD) metrics with bootstrap confidence intervals.
+The **moveprofile** package provides tools for classifying animal movement phases using GPS tracking data. It implements a profile-based approach using Net Squared Displacement (NSD) metrics with bootstrap confidence intervals.
 
-### Movement Strategies
+### Movement Phases
 
-**The framework is flexible regarding which movement strategies to classify.** Users define their own behavioural categories based on the ecology of the study species and the research question. The classification is entirely determined by the profile data provided.
+**The framework is flexible regarding which movement phases to classify.** Users define their own behavioural categories based on the ecology of the study species and the research question. The classification is entirely determined by the profile data provided.
 
-Example strategies for different taxa:
+Example phases for different taxa:
 
 - **Wolves**: residential (territorial), floating (nomadic exploration), dispersal
 - **Migratory birds**: residential (breeding/wintering), floating (stopovers), migration
@@ -134,17 +134,17 @@ data_profile <- mvmt(
   time = timestamp,
   crs = 3035,
   profile = TRUE,
-  strategy = strategy
+  phase = phase
 )
 
 data_profile
 ```
 
-**Important**: The `strategy` column in your profile data defines which strategies the framework will learn. These can be any categories meaningful for your species (e.g., "territorial", "nomadic", "dispersing" for wolves; or "breeding", "stopover", "migrating" for birds).
+**Important**: The `phase` column in your profile data defines which phases the framework will learn. These can be any categories meaningful for your species (e.g., "territorial", "nomadic", "dispersing" for wolves; or "breeding", "stopover", "migrating" for birds).
 
 ### Test Data
 
-Test data contains animals with unknown movement strategies to be classified:
+Test data contains animals with unknown movement phases to be classified:
 
 ```{r test}
 # Filter to 2 animals for demonstration
@@ -185,7 +185,7 @@ plot(data_test)
 plot(data_test, id = "103216")
 ```
 
-For profile data, plots also show movement strategies:
+For profile data, plots also show movement phases:
 
 ```{r plot-profile}
 plot(data_profile, id = "29456_seg1")
@@ -296,7 +296,7 @@ This opens a plotly widget where you can zoom, pan, and read exact time values t
 The `breakpoints()` function segments the trajectory using grid search with AIC optimization:
 
 ```{r breakpoints, message = FALSE}
-# Animal with multiple strategies - specify bp_range
+# Animal with multiple phases - specify bp_range
 animal_bp <- nsd_test |>
   breakpoints(
     id = "103216", 
@@ -306,7 +306,7 @@ animal_bp <- nsd_test |>
     gap = 1,
     plot = FALSE
   ) |> 
-  # Animal with single strategy - no bp_range needed
+  # Animal with single phase - no bp_range needed
   breakpoints(id = "36930", plot = FALSE)
 
 animal_bp
@@ -326,7 +326,7 @@ animal_bp
 
 ### Reference Profiles
 
-View the metric profiles for each movement strategy:
+View the metric profiles for each movement phase:
 
 ```{r profiles}
 selected_metrics <- c("slope", "r_squared", "rolling_sd",
@@ -451,12 +451,12 @@ Wide confidence intervals are not methodological failures — they honestly ackn
 
 ### Automatic Assignment
 
-By default, `classify()` performs automatic assignment (`automatic = TRUE`). This assigns the best matching strategy to a `class` column and evaluates the reliability of this assignment in a `credibility` column based on the overlap of confidence intervals:
+By default, `classify()` performs automatic assignment (`automatic = TRUE`). This assigns the best matching phase to a `class` column and evaluates the reliability of this assignment in a `credibility` column based on the overlap of confidence intervals:
 
 - **High**: The confidence interval (CI) of the best class does not overlap with any other CI.
 - **Medium**: CIs overlap, but no means fall inside another's CI.
-- **Low**: One competing strategy's mean falls inside the best class CI (or vice versa).
-- **Unclear**: Two or more competing strategies meet the condition for 'Low'.
+- **Low**: One competing phase's mean falls inside the best class CI (or vice versa).
+- **Unclear**: Two or more competing phases meet the condition for 'Low'.
 
 If you prefer to assign all segments manually, you can set `automatic = FALSE` in the `classify()` function, which leaves the `class` and `credibility` columns as `NA`.
 
@@ -475,7 +475,7 @@ The console displays each segment for review:
   INTERACTIVE CLASSIFICATION REVIEW
 ═══════════════════════════════════════════════════════════════
 
-Available strategies:
+Available phases:
   1 = residential
   2 = dispersal
   3 = floating
@@ -506,18 +506,18 @@ For each segment, you see:
 - Classification probabilities with bootstrap confidence intervals
 - Suggested classification (highest probability)
 
-Enter a number to assign a strategy, or press Enter to accept the suggestion.
+Enter a number to assign a phase, or press Enter to accept the suggestion.
 
 
 ### Add Classification to GPS Data
 
-After classification, add the assigned strategies to GPS data:
+After classification, add the assigned phases to GPS data:
 
 ```{r add-class, eval = TRUE}
 # Using results directly (without review) - uses highest probability
 gps_classified <- add_class(animal_bp, results = results)
 
-# When using bootstrapping, we recommend using review to maximize the assignment of appropriate strategies
+# When using bootstrapping, we recommend using review to maximize the assignment of appropriate phases
 # gps_classified <- add_class(animal_bp, results = final)
 
 
@@ -529,7 +529,7 @@ This adds a `classification` column to each GPS point based on segment assignmen
 ### Visualize Classified Trajectory
 
 ```{r plot-classified}
-# Plot classified trajectory with movement strategies
+# Plot classified trajectory with movement phases
 plot(gps_classified, id = "103216", type = "both")
 ```
 
@@ -556,7 +556,7 @@ library(dplyr)
 
 # 1. Create mvmt objects
 prof <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
-             crs = 3035, profile = TRUE, strategy = strategy)
+             crs = 3035, profile = TRUE, phase = phase)
 
 test <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y,
              crs = 3035)

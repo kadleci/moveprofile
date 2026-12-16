@@ -51,7 +51,7 @@ library(moveprofile)
 library(dplyr)
 #> Warning: package 'dplyr' was built under R version 4.4.3
 
-# Reference profiles: the strategy column holds the known movement phases
+# Reference profiles: the phase column holds the known movement phases
 data_profile <- mvmt(
   data    = wolf_profiles,
   id      = id,
@@ -60,7 +60,7 @@ data_profile <- mvmt(
   y       = y,
   crs     = 3035,
   profile  = TRUE,
-  strategy = strategy
+  phase = phase
 )
 #> Warning: Found 1 duplicate id-timestamp combinations.
 
@@ -78,11 +78,11 @@ data_profile
 #> 
 #> -- mvmtclass trajectory -- profile 
 #> Stage: raw | CRS: 3035 
-#> Strategies: dispersal, floating, residential 
+#> Phases: dispersal, floating, residential 
 #> Segments: 23 | Animals: 13 
 #> 
 #> # A tibble: 23 × 6
-#>    segment_id  id     from       to             n strategy   
+#>    segment_id  id     from       to             n phase      
 #>    <chr>       <chr>  <date>     <date>     <int> <fct>      
 #>  1 103215_seg1 103215 2024-10-11 2025-03-01  1169 floating   
 #>  2 103217_seg1 103217 2025-03-19 2025-10-14  2865 residential
@@ -188,7 +188,7 @@ selected_metrics <- c("slope", "r_squared", "rolling_sd",
 # View profiles of the movement phases
 profiles(nsd_profile, metrics = selected_metrics)
 #> # A tibble: 15 × 5
-#>    strategy    n_segments metric               mean        sd
+#>    phase       n_segments metric               mean        sd
 #>    <chr>            <int> <chr>               <dbl>     <dbl>
 #>  1 floating             5 slope              1.34      2.54  
 #>  2 floating             5 r_squared          0.0511    0.0412
@@ -210,10 +210,10 @@ profiles(nsd_profile, metrics = selected_metrics)
     #> # A tibble: 4 × 9
     #>   id     segment  t_start    t_end      class   credibility floating residential
     #>   <chr>  <chr>    <date>     <date>     <chr>   <chr>       <chr>    <chr>      
-    #> 1 103216 segment1 2024-10-22 2025-04-20 reside… High        19.7% [… 80.3% [59.…
-    #> 2 103216 segment2 2025-04-21 2025-05-30 disper… High        2.1% [0… 0.0% [0.0%…
-    #> 3 103216 segment3 2025-05-31 2025-10-14 floati… Low         57.1% [… 41.7% [24.…
-    #> 4 36930  segment1 2020-11-30 2021-07-08 reside… High        19.3% [… 80.6% [65.…
+    #> 1 103216 segment1 2024-10-22 2025-04-20 reside… High        8.5% [0… 91.5% [77.…
+    #> 2 103216 segment2 2025-04-21 2025-05-30 disper… High        1.1% [0… 0.0% [0.0%…
+    #> 3 103216 segment3 2025-05-31 2025-10-14 reside… High        13.5% [… 86.2% [65.…
+    #> 4 36930  segment1 2020-11-30 2021-07-08 reside… High        6.1% [0… 93.8% [82.…
     #> # ℹ 1 more variable: dispersal <chr>
 
 ``` r

@@ -52,10 +52,10 @@
 #'   \item autocorrelation - lag-1 autocorrelation of NSD (-1 to 1)
 #' }
 #' rolling_sd and volatility measure the dispersion of NSD and scale with the
-#' square of the distances moved, so their values within a strategy can span
+#' square of the distances moved, so their values within a phase can span
 #' several orders of magnitude. They are therefore calculated on the log
 #' scale, log(1 + x), which compares differences as ratios and keeps a few
-#' segments with large movements from inflating the profile of a strategy.
+#' segments with large movements from inflating the profile of a phase.
 #'
 #' Custom metrics (experimental) are passed as a named list of functions in
 #' `custom_metrics`. Their names can be used in `metrics` like the built-in
@@ -165,7 +165,7 @@ classify <- function(unknown_data,
   # GET DATA & PREPARE PROFILES (Done ONCE for all animals)
   # ═══════════════════════════════════════════════════════════════════════════
 
-  # Get profile data with strategy
+  # Get profile data with phase
   profiles_full <- mvmt_data(profiles)
 
   # Re-reference NSD within each reference segment
@@ -176,12 +176,12 @@ classify <- function(unknown_data,
       dplyr::bind_rows()
   }
 
-  # Get unique strategies (as character, not factor)
-  strategies <- as.character(unique(profiles_full$strategy))
+  # Get unique phases (as character, not factor)
+  phases <- as.character(unique(profiles_full$phase))
 
   if (verbose) {
     cat("Processing", length(ids_to_process), "animal(s)\n")
-    cat("Strategies:", paste(strategies, collapse = ", "), "\n")
+    cat("Phases:", paste(phases, collapse = ", "), "\n")
     cat("Metrics:", paste(metrics, collapse = ", "), "\n")
     if (is.null(bootstrap)) {
       cat("Bootstrap: none\n")
@@ -200,25 +200,25 @@ classify <- function(unknown_data,
     seg <- profiles_full[profiles_full$segment_id == sid, ]
     seg_metrics <- calculate_metrics_internal(seg, metrics, custom_metrics)
     seg_metrics$segment_id <- sid
-    seg_metrics$strategy <- as.character(seg$strategy[1])
+    seg_metrics$phase <- as.character(seg$phase[1])
     seg_metrics
   })
   profile_metrics_df <- dplyr::bind_rows(profile_metrics_list)
 
   # Calculate ORIGINAL profiles (for SD fallback)
-  original_profiles <- lapply(strategies, function(strat) {
-    strat_data <- profile_metrics_df[profile_metrics_df$strategy == strat, metrics, drop = FALSE]
+  original_profiles <- lapply(phases, function(strat) {
+    strat_data <- profile_metrics_df[profile_metrics_df$phase == strat, metrics, drop = FALSE]
     list(
       mean = colMeans(strat_data, na.rm = TRUE),
       sd = apply(strat_data, 2, sd, na.rm = TRUE)
     )
   })
-  names(original_profiles) <- strategies
+  names(original_profiles) <- phases
 
   # HELPER FUNCTION: calculate distances for one bootstrap sample
   calc_boot_distances <- function(unknown_vector) {
-    sapply(strategies, function(strat) {
-      strat_metrics <- profile_metrics_df[profile_metrics_df$strategy == strat, ]
+    sapply(phases, function(strat) {
+      strat_metrics <- profile_metrics_df[profile_metrics_df$phase == strat, ]
       n_segs <- nrow(strat_metrics)
       boot_idx <- sample(1:n_segs, n_segs, replace = TRUE)
       boot_sample <- strat_metrics[boot_idx, metrics, drop = FALSE]
@@ -278,7 +278,7 @@ classify <- function(unknown_data,
           class = NA_character_,
           credibility = NA_character_
         )
-        for (strat in strategies) {
+        for (strat in phases) {
           result_row[[strat]] <- NA_character_
         }
         return(result_row)
@@ -297,7 +297,7 @@ classify <- function(unknown_data,
         seg_metrics <- calculate_metrics_internal(seg_data, metrics, custom_metrics)
 
         # Classify using Z-score distance
-        result <- classify_zscore(seg_metrics, profiles_computed, strategies)
+        result <- classify_zscore(seg_metrics, profiles_computed, phases)
 
         if (verbose) cat("  ->", result$classification, "\n")
 
@@ -313,7 +313,7 @@ classify <- function(unknown_data,
           class = if (automatic) result$classification else NA_character_,
           credibility = NA_character_
         )
-        for (strat in strategies) {
+        for (strat in phases) {
           result_row[[strat]] <- sprintf("%.1f%%", result$probabilities[strat] * 100)
         }
         return(result_row)
@@ -339,7 +339,7 @@ classify <- function(unknown_data,
           if (verbose) setTxtProgressBar(pb, i)
 
           distances <- calc_boot_distances(unknown_vector)
-          names(distances) <- strategies
+          names(distances) <- phases
 
           # Softmax transformation (temperature = 1.0)
           exp_neg_dist <- exp(-distances)
@@ -381,7 +381,7 @@ classify <- function(unknown_data,
           # Average distances across inner loop
           inner_matrix <- do.call(rbind, inner_distances)
           mean_distances <- colMeans(inner_matrix)
-          names(mean_distances) <- strategies
+          names(mean_distances) <- phases
 
           # Softmax on MEAN distances
           exp_neg_dist <- exp(-mean_distances)
@@ -399,11 +399,11 @@ classify <- function(unknown_data,
       # SUMMARIZE BOOTSTRAP RESULTS
       # ═══════════════════════════════════════════════════════════════════════
 
-      # Convert to matrix: rows = iterations, cols = strategies
+      # Convert to matrix: rows = iterations, cols = phases
       prob_matrix <- do.call(rbind, boot_results)
-      colnames(prob_matrix) <- strategies
+      colnames(prob_matrix) <- phases
 
-      # Calculate mean and 95% CI for each strategy
+      # Calculate mean and 95% CI for each phase
       prob_means <- colMeans(prob_matrix, na.rm = TRUE) * 100
       prob_lower <- apply(prob_matrix, 2, quantile, probs = 0.025, na.rm = TRUE) * 100
       prob_upper <- apply(prob_matrix, 2, quantile, probs = 0.975, na.rm = TRUE) * 100
@@ -421,7 +421,7 @@ classify <- function(unknown_data,
         c_lower <- prob_lower[final_class]
         c_upper <- prob_upper[final_class]
 
-        other_classes <- setdiff(strategies, final_class)
+        other_classes <- setdiff(phases, final_class)
 
         n_mean_threats <- 0
         has_overlap <- FALSE
@@ -470,7 +470,7 @@ classify <- function(unknown_data,
         class = final_class_out,
         credibility = credibility
       )
-      for (strat in strategies) {
+      for (strat in phases) {
         result_row[[strat]] <- sprintf("%.1f%% [%.1f%%, %.1f%%]",
                                      prob_means[strat],
                                      prob_lower[strat],
@@ -655,13 +655,13 @@ calculate_metrics_internal <- function(data, metrics, custom_metrics = NULL) {
 
 #' Classify using Z-score distance
 #' @noRd
-classify_zscore <- function(segment_metrics, profiles, strategies) {
+classify_zscore <- function(segment_metrics, profiles, phases) {
 
   metric_vector <- as.numeric(segment_metrics[1, ])
   names(metric_vector) <- names(segment_metrics)
 
-  # Calculate Z-score distance for each strategy
-  distances <- sapply(strategies, function(strat) {
+  # Calculate Z-score distance for each phase
+  distances <- sapply(phases, function(strat) {
     profile <- profiles[[strat]]
 
     z_scores <- abs((metric_vector - profile$mean) / profile$sd)
@@ -670,7 +670,7 @@ classify_zscore <- function(segment_metrics, profiles, strategies) {
     mean(z_scores, na.rm = TRUE)
   })
 
-  names(distances) <- strategies
+  names(distances) <- phases
 
   # Classification = minimum distance
   classification <- names(which.min(distances))

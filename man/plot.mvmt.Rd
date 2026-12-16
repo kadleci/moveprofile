@@ -27,7 +27,7 @@
 \item "both" - trajectory and NSD side by side
 }}
 
-\item{color_by}{Column to color by (unquoted). Default: strategy for profile, id for test.}
+\item{color_by}{Column to color by (unquoted). Default: phase for profile, id for test.}
 
 \item{colors}{Named vector of colors. If NULL, uses default palette.}
 

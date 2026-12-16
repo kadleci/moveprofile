@@ -1,7 +1,7 @@
-#' Calculate movement strategy profiles from reference profile data
+#' Calculate movement phase profiles from reference profile data
 #'
 #' @description
-#' Calculates mean and standard deviation of metrics for each strategy
+#' Calculates mean and standard deviation of metrics for each phase
 #' from reference profile data. Used as reference for classification.
 #'
 #' @param data An mvmt object (reference data, after nsd())
@@ -12,7 +12,7 @@
 #'   (experimental). See [classify()]. The same functions must be passed to
 #'   [classify()].
 #'
-#' @return A tibble with profiles (mean, sd for each strategy and metric)
+#' @return A tibble with profiles (mean, sd for each phase and metric)
 #'
 #' @details
 #' Available metrics: slope, slope_abs, r_squared, rolling_sd, volatility,
@@ -69,7 +69,7 @@ profiles <- function(data, metrics = NULL, nsd_ref = "segment_start",
     profile <- profiles_list[[strat]]
 
     tibble::tibble(
-      strategy = strat,
+      phase = strat,
       metric = names(profile$mean),
       mean = as.numeric(profile$mean),
       sd = as.numeric(profile$sd)
@@ -80,12 +80,12 @@ profiles <- function(data, metrics = NULL, nsd_ref = "segment_start",
 
   # Add n_segments info
   segment_counts <- profiles_full |>
-    dplyr::group_by(strategy) |>
+    dplyr::group_by(phase) |>
     dplyr::summarise(n_segments = dplyr::n_distinct(segment_id), .groups = "drop")
 
   profiles_tbl <- profiles_tbl |>
-    dplyr::left_join(segment_counts, by = "strategy") |>
-    dplyr::select(strategy, n_segments, metric, mean, sd)
+    dplyr::left_join(segment_counts, by = "phase") |>
+    dplyr::select(phase, n_segments, metric, mean, sd)
 
   profiles_tbl
 }
@@ -95,7 +95,7 @@ profiles <- function(data, metrics = NULL, nsd_ref = "segment_start",
 #' @noRd
 profiles_internal <- function(profiles_data, metrics, custom_metrics = NULL) {
 
-  strategies <- as.character(unique(profiles_data$strategy))
+  phases <- as.character(unique(profiles_data$phase))
   segment_ids <- unique(profiles_data$segment_id)
 
   # Calculate metrics for each reference segment
@@ -103,23 +103,23 @@ profiles_internal <- function(profiles_data, metrics, custom_metrics = NULL) {
     seg_data <- profiles_data[profiles_data$segment_id == sid, ]
     seg_metrics <- calculate_metrics_internal(seg_data, metrics, custom_metrics)
     seg_metrics$segment_id <- sid
-    seg_metrics$strategy <- as.character(seg_data$strategy[1])
+    seg_metrics$phase <- as.character(seg_data$phase[1])
     seg_metrics
   })
 
   metrics_df <- dplyr::bind_rows(all_metrics)
 
-  # Calculate mean and sd for each strategy
-  profiles <- lapply(strategies, function(strat) {
-    strat_data <- metrics_df[metrics_df$strategy == strat, metrics, drop = FALSE]
+  # Calculate mean and sd for each phase
+  profiles <- lapply(phases, function(strat) {
+    strat_data <- metrics_df[metrics_df$phase == strat, metrics, drop = FALSE]
 
     list(
-      strategy = strat,
+      phase = strat,
       mean = colMeans(strat_data, na.rm = TRUE),
       sd = apply(strat_data, 2, sd, na.rm = TRUE)
     )
   })
 
-  names(profiles) <- strategies
+  names(profiles) <- phases
   profiles
 }

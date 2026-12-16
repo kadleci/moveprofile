@@ -80,10 +80,10 @@ positions). Log scale (unitless)
 \item autocorrelation - lag-1 autocorrelation of NSD (-1 to 1)
 }
 rolling_sd and volatility measure the dispersion of NSD and scale with the
-square of the distances moved, so their values within a strategy can span
+square of the distances moved, so their values within a phase can span
 several orders of magnitude. They are therefore calculated on the log
 scale, log(1 + x), which compares differences as ratios and keeps a few
-segments with large movements from inflating the profile of a strategy.
+segments with large movements from inflating the profile of a phase.
 
 Custom metrics (experimental) are passed as a named list of functions in
 \code{custom_metrics}. Their names can be used in \code{metrics} like the built-in

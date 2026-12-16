@@ -32,7 +32,7 @@ add_class <- function(data, results, class_column = "auto") {
 
   # Determine classification column
   skip_cols <- c("id", "segment", "t_start", "t_end", "final_class")
-  strategy_cols <- setdiff(names(results), skip_cols)
+  phase_cols <- setdiff(names(results), skip_cols)
 
   if (class_column == "auto") {
     if ("final_class" %in% names(results) && any(!is.na(results$final_class))) {
@@ -56,9 +56,9 @@ add_class <- function(data, results, class_column = "auto") {
     }
 
     classifications <- apply(results, 1, function(row) {
-      probs <- sapply(strategy_cols, function(b) parse_prob(row[[b]]))
+      probs <- sapply(phase_cols, function(b) parse_prob(row[[b]]))
       if (all(probs == 0)) return(NA_character_)
-      strategy_cols[which.max(probs)]
+      phase_cols[which.max(probs)]
     })
 
     class_lookup <- data.frame(

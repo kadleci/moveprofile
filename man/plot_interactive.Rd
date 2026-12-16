@@ -21,7 +21,7 @@ plot_interactive(
 \item{id}{Character. Animal ID to plot. Required.}
 
 \item{color_by}{Column to color by. Default: "segment" if available,
-"strategy" for profile, or NSD gradient.}
+"phase" for profile, or NSD gradient.}
 
 \item{colors}{Named vector of colors. If NULL, uses automatic palette.}
 

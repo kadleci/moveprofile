@@ -204,7 +204,7 @@ nsd <- function(data, z = NULL, type = "2D", skip_days = 0, ref_period = NULL) {
     class = "mvmt",
     crs = attr(data, "crs"),
     profile = attr(data, "profile"),
-    strategies = attr(data, "strategies"),
+    phases = attr(data, "phases"),
     stage = "nsd",
     interval = attr(data, "interval"),
     nsd_type = type,

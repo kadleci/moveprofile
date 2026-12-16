@@ -48,7 +48,7 @@ For each candidate breakpoint combination, it fits piecewise linear
 models and selects the combination with lowest AIC.
 
 This function only works on unknown data. Reference data already has
-defined movement strategy segments.
+defined movement phase segments.
 }
 \examples{
 \dontrun{

@@ -2,7 +2,7 @@
 % Please edit documentation in R/profiles.R
 \name{profiles}
 \alias{profiles}
-\title{Calculate movement strategy profiles from reference profile data}
+\title{Calculate movement phase profiles from reference profile data}
 \usage{
 profiles(
   data,
@@ -24,10 +24,10 @@ profiles(
 \code{\link[=classify]{classify()}}.}
 }
 \value{
-A tibble with profiles (mean, sd for each strategy and metric)
+A tibble with profiles (mean, sd for each phase and metric)
 }
 \description{
-Calculates mean and standard deviation of metrics for each strategy
+Calculates mean and standard deviation of metrics for each phase
 from reference profile data. Used as reference for classification.
 }
 \details{

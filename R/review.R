@@ -5,7 +5,7 @@
 #' Displays each segment with probabilities and allows manual assignment.
 #'
 #' @param results A tibble from classify()
-#' @param strategies Character vector of available strategies.
+#' @param phases Character vector of available phases.
 #'   If NULL, extracted from column names.
 #'
 #' @return A tibble with added 'final_class' column
@@ -17,21 +17,21 @@
 #' }
 #'
 #' @export
-review <- function(results, strategies = NULL) {
+review <- function(results, phases = NULL) {
 
   if (!inherits(results, "data.frame")) {
     stop("results must be a data.frame/tibble from classify()", call. = FALSE)
   }
 
-  # Extract strategies from column names if not provided
-  if (is.null(strategies)) {
+  # Extract phases from column names if not provided
+  if (is.null(phases)) {
     # Columns that are NOT id, segment, t_start, t_end, final_class, class, credibility
     skip_cols <- c("id", "segment", "t_start", "t_end", "final_class", "class", "credibility")
-    strategies <- setdiff(names(results), skip_cols)
+    phases <- setdiff(names(results), skip_cols)
   }
 
-  if (length(strategies) == 0) {
-    stop("No strategy columns found in results.", call. = FALSE)
+  if (length(phases) == 0) {
+    stop("No phase columns found in results.", call. = FALSE)
   }
 
   # Add final_class column if not present
@@ -39,16 +39,16 @@ review <- function(results, strategies = NULL) {
     results$final_class <- NA_character_
   }
 
-  n_strategies <- length(strategies)
+  n_phases <- length(phases)
 
   cat("\n")
   cat("---------------------------------------------------------------\n")
   cat("  INTERACTIVE CLASSIFICATION REVIEW\n")
   cat("---------------------------------------------------------------\n\n")
 
-  cat("Available strategies:\n")
-  for (i in seq_along(strategies)) {
-    cat(sprintf("  %d = %s\n", i, strategies[i]))
+  cat("Available phases:\n")
+  for (i in seq_along(phases)) {
+    cat(sprintf("  %d = %s\n", i, phases[i]))
   }
   cat("  0 = unassigned (skip)\n")
   cat("  q = quit review\n\n")
@@ -82,11 +82,11 @@ review <- function(results, strategies = NULL) {
     cat("PROBABILITIES:\n")
 
     # Parse probabilities and find suggested class
-    probs <- numeric(length(strategies))
-    names(probs) <- strategies
+    probs <- numeric(length(phases))
+    names(probs) <- phases
 
-    for (j in seq_along(strategies)) {
-      strat <- strategies[j]
+    for (j in seq_along(phases)) {
+      strat <- phases[j]
       val <- row[[strat]]
 
       if (is.na(val)) {
@@ -106,18 +106,18 @@ review <- function(results, strategies = NULL) {
       suggested_idx <- 0
     } else {
       suggested_idx <- which.max(probs)
-      suggested <- strategies[suggested_idx]
+      suggested <- phases[suggested_idx]
     }
 
     cat("\nSuggested:", suggested, "\n")
 
     # Get user input
     valid_input <- FALSE
-    valid_choices <- c("", "q", "0", as.character(1:n_strategies))
+    valid_choices <- c("", "q", "0", as.character(1:n_phases))
 
     while (!valid_input) {
       user_input <- readline(prompt = sprintf("Your choice [Enter=%d, 0-%d, q]: ",
-                                              suggested_idx, n_strategies))
+                                              suggested_idx, n_phases))
       user_input <- trimws(tolower(user_input))
 
       if (user_input %in% valid_choices) {
@@ -128,7 +128,7 @@ review <- function(results, strategies = NULL) {
           return(results)
         }
 
-        # Assign strategy
+        # Assign phase
         if (user_input == "" || user_input == as.character(suggested_idx)) {
           # Accept suggestion
           if (suggested == "unassigned") {
@@ -139,7 +139,7 @@ review <- function(results, strategies = NULL) {
         } else if (user_input == "0") {
           results$final_class[i] <- NA_character_
         } else {
-          results$final_class[i] <- strategies[as.integer(user_input)]
+          results$final_class[i] <- phases[as.integer(user_input)]
         }
 
         assigned <- results$final_class[i]
@@ -147,7 +147,7 @@ review <- function(results, strategies = NULL) {
         cat("\u2713 Assigned:", assigned, "\n")
 
       } else {
-        cat(sprintf("Invalid input. Enter 0-%d or 'q' to quit.\n", n_strategies))
+        cat(sprintf("Invalid input. Enter 0-%d or 'q' to quit.\n", n_phases))
       }
     }
   }

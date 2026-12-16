@@ -19,7 +19,7 @@ data_profile <- mvmt(data = wolf_profiles,
                      time = timestamp,
                      crs = 3035,
                      profile = TRUE,
-                     strategy = strategy)
+                     phase = phase)
 
 # Unknown data (remove duplicates first)
 wolf_unknown <- wolf_unknown |>

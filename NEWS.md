@@ -1,5 +1,11 @@
 # moveprofile 0.2.0
 
+* Terminology: "movement phase" instead of "movement strategy" throughout.
+  `mvmt()` gains `phase` for the column with expert-labelled phases;
+  `strategy` still works but is deprecated. Output columns, object
+  attributes, printed summaries and plot legends use `phase`; the column of
+  `wolf_profiles` is renamed to `phase`. `review()` argument `strategies` is
+  renamed to `phases`.
 * `classify()` and `profiles()`: metrics are calculated from NSD re-referenced
   to the start of each segment (`nsd_ref = "segment_start"`, new default).
   Segmentation still uses NSD from the start of the track. Use

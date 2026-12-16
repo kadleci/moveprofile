@@ -4,12 +4,12 @@
 \alias{review}
 \title{Interactive review of classification results}
 \usage{
-review(results, strategies = NULL)
+review(results, phases = NULL)
 }
 \arguments{
 \item{results}{A tibble from classify()}
 
-\item{strategies}{Character vector of available strategies.
+\item{phases}{Character vector of available phases.
 If NULL, extracted from column names.}
 }
 \value{

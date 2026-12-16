@@ -11,9 +11,11 @@
 #' @param y Column containing y/latitude coordinates (unquoted)
 #' @param crs Coordinate reference system. EPSG code (default: 4326 for WGS84)
 #' @param profile Logical. Is this profile data with known movement
-#'   strategies? (default: FALSE)
-#' @param strategy Column containing movement strategies (unquoted).
+#'   phases? (default: FALSE)
+#' @param phase Column containing movement phases (unquoted).
 #'   Required when profile = TRUE
+#' @param strategy Deprecated, use `phase`. Kept for compatibility with
+#'   version 0.1.0.
 #' @param min_seg_points Integer. Minimum number of positions per profile
 #'   segment. Segments shorter than this are dropped before analysis.
 #'   Only applies when profile = TRUE. (default: NULL — no filtering)
@@ -26,9 +28,9 @@
 #' wolf <- mvmt(wolf_unknown, id = id, time = timestamp, x = x, y = y, crs = 3035)
 #' wolf[["36930"]]
 #'
-#' # Reference (profiles) data with strategy labels
+#' # Reference (profiles) data with phase labels
 #' wolf_ref <- mvmt(wolf_profiles, id = id, time = timestamp, x = x, y = y,
-#'                  crs = 3035, profile = TRUE, strategy = strategy)
+#'                  crs = 3035, profile = TRUE, phase = phase)
 #' wolf_ref[["29456_seg1"]]
 #' }
 #'
@@ -40,8 +42,9 @@ mvmt <- function(data,
                  y = y,
                  crs = 4326,
                  profile = FALSE,
-                 strategy = NULL,
-                 min_seg_points = NULL) {
+                 phase = NULL,
+                 min_seg_points = NULL,
+                 strategy = NULL) {
 
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -53,9 +56,16 @@ mvmt <- function(data,
   x_col <- rlang::as_name(rlang::enquo(x))
   y_col <- rlang::as_name(rlang::enquo(y))
 
+  phase_quo <- rlang::enquo(phase)
+
+  # Deprecated argument name of version 0.1.0
   strategy_quo <- rlang::enquo(strategy)
-  strategy_col <- if (!rlang::quo_is_null(strategy_quo)) {
-    rlang::as_name(strategy_quo)
+  if (!rlang::quo_is_null(strategy_quo)) {
+    warning("'strategy' is deprecated; use 'phase' instead.", call. = FALSE)
+    if (rlang::quo_is_null(phase_quo)) phase_quo <- strategy_quo
+  }
+  phase_col <- if (!rlang::quo_is_null(phase_quo)) {
+    rlang::as_name(phase_quo)
   } else {
     NULL
   }
@@ -80,12 +90,12 @@ mvmt <- function(data,
          "\nAvailable: ", paste(names(data), collapse = ", "), call. = FALSE)
   }
 
-  if (profile && is.null(strategy_col)) {
-    stop("For profile data, specify 'strategy' column.", call. = FALSE)
+  if (profile && is.null(phase_col)) {
+    stop("For profile data, specify 'phase' column.", call. = FALSE)
   }
 
-  if (!is.null(strategy_col) && !strategy_col %in% names(data)) {
-    stop("Strategy column '", strategy_col, "' not found.", call. = FALSE)
+  if (!is.null(phase_col) && !phase_col %in% names(data)) {
+    stop("Phase column '", phase_col, "' not found.", call. = FALSE)
   }
 
 
@@ -95,14 +105,14 @@ mvmt <- function(data,
 
   data <- tibble::as_tibble(data)
 
-  if (profile && !is.null(strategy_col)) {
+  if (profile && !is.null(phase_col)) {
     data <- data |>
       dplyr::select(
         id = dplyr::all_of(id_col),
         timestamp = dplyr::all_of(time_col),
         x = dplyr::all_of(x_col),
         y = dplyr::all_of(y_col),
-        strategy = dplyr::all_of(strategy_col)
+        phase = dplyr::all_of(phase_col)
       )
   } else {
     data <- data |>
@@ -133,7 +143,7 @@ mvmt <- function(data,
   data$id <- as.character(data$id)
 
   if (profile) {
-    data$strategy <- factor(data$strategy)
+    data$phase <- factor(data$phase)
   }
 
 
@@ -178,8 +188,8 @@ mvmt <- function(data,
       dplyr::arrange(id, timestamp) |>
       dplyr::group_by(id) |>
       dplyr::mutate(
-        strategy_change = c(FALSE, strategy[-1] != strategy[-dplyr::n()]),
-        segment_num = cumsum(strategy_change) + 1
+        phase_change = c(FALSE, phase[-1] != phase[-dplyr::n()]),
+        segment_num = cumsum(phase_change) + 1
       ) |>
       dplyr::ungroup() |>
       dplyr::mutate(
@@ -187,7 +197,7 @@ mvmt <- function(data,
       )
 
     summary_tbl <- data |>
-      dplyr::group_by(segment_id, id, strategy) |>
+      dplyr::group_by(segment_id, id, phase) |>
       dplyr::summarise(
         from = as.Date(min(timestamp)),
         to = as.Date(max(timestamp)),
@@ -195,7 +205,7 @@ mvmt <- function(data,
         data = list(dplyr::pick(timestamp, x, y, t_days)),
         .groups = "drop"
       ) |>
-      dplyr::select(segment_id, id, from, to, n, strategy, data)
+      dplyr::select(segment_id, id, from, to, n, phase, data)
 
     if (!is.null(min_seg_points) && profile) {
       n_before <- nrow(summary_tbl)
@@ -241,7 +251,7 @@ mvmt <- function(data,
     class = "mvmt",
     crs = crs,
     profile = profile,
-    strategies = if (profile) levels(data$strategy) else NULL,
+    phases = if (profile) levels(data$phase) else NULL,
     stage = "raw",
     created = Sys.time()
   )
@@ -263,7 +273,9 @@ print.mvmt <- function(x, n = 10, ...) {
   cat("Stage:", attr(x, "stage"), "| CRS:", attr(x, "crs"), "\n")
 
   if (isTRUE(attr(x, "profile"))) {
-    cat("Strategies:", paste(attr(x, "strategies"), collapse = ", "), "\n")
+    phases <- attr(x, "phases")
+    if (is.null(phases)) phases <- attr(x, "strategies")  # version 0.1.0
+    cat("Phases:", paste(phases, collapse = ", "), "\n")
   }
 
   # Show interval if centroids stage
@@ -295,6 +307,11 @@ summary.mvmt <- function(object, ...) {
 
   summary_tbl <- object$.summary
 
+  # Objects created with version 0.1.0 store the phases as 'strategy'
+  if ("strategy" %in% names(summary_tbl) && !"phase" %in% names(summary_tbl)) {
+    summary_tbl <- dplyr::rename(summary_tbl, phase = "strategy")
+  }
+
   cat("\n-- mvmtclass trajectory summary --\n\n")
 
   total_positions <- sum(summary_tbl$n)
@@ -306,10 +323,10 @@ summary.mvmt <- function(object, ...) {
   cat("Stage:", attr(object, "stage"), "\n")
 
   if (isTRUE(attr(object, "profile"))) {
-    cat("\nPer strategy:\n")
+    cat("\nPer phase:\n")
 
-    strategy_summary <- summary_tbl |>
-      dplyr::group_by(strategy) |>
+    phase_summary <- summary_tbl |>
+      dplyr::group_by(phase) |>
       dplyr::summarise(
         n_segments = dplyr::n(),
         n_animals = dplyr::n_distinct(id),
@@ -317,7 +334,7 @@ summary.mvmt <- function(object, ...) {
         .groups = "drop"
       )
 
-    print(strategy_summary)
+    print(phase_summary)
   }
 
   invisible(object)
@@ -340,9 +357,14 @@ mvmt_data <- function(x) {
 
   summary_tbl <- x$.summary
 
+  # Objects created with version 0.1.0 store the phases as 'strategy'
+  if ("strategy" %in% names(summary_tbl) && !"phase" %in% names(summary_tbl)) {
+    summary_tbl <- dplyr::rename(summary_tbl, phase = "strategy")
+  }
+
   if (isTRUE(attr(x, "profile"))) {
     summary_tbl |>
-      dplyr::select(segment_id, id, strategy, data) |>
+      dplyr::select(segment_id, id, phase, data) |>
       tidyr::unnest(data)
   } else {
     summary_tbl |>

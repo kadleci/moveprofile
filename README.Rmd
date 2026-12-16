@@ -52,7 +52,7 @@ You need two separate objects: **profile data** (expert-annotated segments with 
 library(moveprofile)
 library(dplyr)
 
-# Reference profiles: the strategy column holds the known movement phases
+# Reference profiles: the phase column holds the known movement phases
 data_profile <- mvmt(
   data    = wolf_profiles,
   id      = id,
@@ -61,7 +61,7 @@ data_profile <- mvmt(
   y       = y,
   crs     = 3035,
   profile  = TRUE,
-  strategy = strategy
+  phase = phase
 )
 
 # Unknown animals to classify
@@ -148,7 +148,7 @@ results <- classify(
   profiles     = nsd_profile,
   unknown_data = animal_bp,
   metrics      = selected_metrics,
-  bootstrap    = "single",
+  bootstrap    = "double",
   n_boot       = 100,
   verbose      = FALSE
 )

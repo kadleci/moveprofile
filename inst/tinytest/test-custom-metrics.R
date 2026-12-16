@@ -8,7 +8,7 @@ prof <- moveprofile::mvmt(
   y = y,
   crs = 3035,
   profile = TRUE,
-  strategy = strategy
+  phase = phase
 ) |>
   moveprofile::centroids() |>
   moveprofile::nsd()

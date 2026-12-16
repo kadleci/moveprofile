@@ -24,7 +24,7 @@
 #' models and selects the combination with lowest AIC.
 #'
 #' This function only works on unknown data. Reference data already has
-#' defined movement strategy segments.
+#' defined movement phase segments.
 #'
 #' @examples
 #' \dontrun{
@@ -106,7 +106,7 @@ breakpoints <- function(data,
       class = "mvmt",
       crs = attr(data, "crs"),
       profile = attr(data, "profile"),
-      strategies = attr(data, "strategies"),
+      phases = attr(data, "phases"),
       stage = "segmented",
       interval = attr(data, "interval"),
       nsd_type = attr(data, "nsd_type"),
@@ -272,7 +272,7 @@ breakpoints <- function(data,
     class = "mvmt",
     crs = attr(data, "crs"),
     profile = attr(data, "profile"),
-    strategies = attr(data, "strategies"),
+    phases = attr(data, "phases"),
     stage = "segmented",
     interval = attr(data, "interval"),
     nsd_type = attr(data, "nsd_type"),
