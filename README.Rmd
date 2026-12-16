@@ -185,7 +185,7 @@ final <- review(results)
 
 Add classifications back to GPS data:
 
-```{r add-class}
+```{r add-class, dev = "ragg_png", dpi = 300, fig.width = 9, fig.height = 5}
 gps_classified <- add_class(animal_bp, results = results)
 plot(gps_classified, id = "103216", type = "both")
 ```

@@ -113,7 +113,7 @@ plot.mvmt <- function(x,
     p_traj <- plot_trajectory(plot_data, id, color_var, colors, x, show_legend = FALSE, standalone = FALSE)
     p_nsd <- plot_nsd_internal(plot_data, id, color_var, colors, log_scale, show_legend = TRUE, standalone = FALSE)
 
-    p <- patchwork::wrap_plots(p_traj, p_nsd, ncol = 2) +
+    p <- patchwork::wrap_plots(p_traj, p_nsd, ncol = 2, widths = c(1, 2)) +
       patchwork::plot_layout(guides = "collect") +
       patchwork::plot_annotation(
         title = id,
@@ -254,7 +254,7 @@ plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = T
   plot_title <- if (standalone && !is.null(id)) {
     paste("Movement Trajectory -", id)
   } else {
-    "Movement Trajectory"
+    "Trajectory"
   }
 
   # Hide legend if only one category
@@ -263,19 +263,27 @@ plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = T
     show_legend <- FALSE
   }
 
+  # Projected coordinates are shown in km, geographic (EPSG:4326) in degrees
+  geographic <- isTRUE(as.character(attr(x, "crs")) == "4326")
+  axis_scale <- if (geographic) 1 else 1000
+  axis_titles <- if (geographic) {
+    c("Longitude (\u00b0)", "Latitude (\u00b0)")
+  } else {
+    c("Easting (km)", "Northing (km)")
+  }
+
   p <- ggplot2::ggplot(plot_data, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_path(
-      color = "gray80",
-      linewidth = 0.8,
-      alpha = 0.6
+      color = "gray60",
+      linewidth = 0.5
     ) +
     ggplot2::geom_point(
       ggplot2::aes(fill = .data[[color_var]]),
-      size = 3.5,
-      alpha = 0.9,
+      size = 2.2,
+      alpha = 0.85,
       shape = 21,
       color = "white",
-      stroke = 0.8
+      stroke = 0.25
     )
 
   # Add scale - with labels for phase or classification
@@ -301,14 +309,13 @@ plot_trajectory <- function(plot_data, id, color_var, colors, x, show_legend = T
   p <- p +
     ggplot2::labs(
       title = plot_title,
-      x = "Easting (m)",
-      y = "Northing (m)"
+      x = axis_titles[1],
+      y = axis_titles[2]
     ) +
+    ggplot2::scale_x_continuous(n.breaks = 3, labels = function(v) v / axis_scale) +
+    ggplot2::scale_y_continuous(labels = function(v) v / axis_scale) +
     ggplot2::coord_equal() +
-    get_theme(show_legend) +
-    ggplot2::theme(
-      axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, vjust = 1)
-    )
+    get_theme(show_legend)
 
   p
 }
@@ -339,11 +346,11 @@ plot_nsd_internal <- function(plot_data, id, color_var, colors, log_scale, show_
   p <- ggplot2::ggplot(plot_data, ggplot2::aes(x = t_days, y = nsd)) +
     ggplot2::geom_point(
       ggplot2::aes(fill = .data[[color_var]]),
-      size = 3.5,
-      alpha = 0.9,
+      size = 2.2,
+      alpha = 0.85,
       shape = 21,
       color = "white",
-      stroke = 0.8
+      stroke = 0.25
     )
 
   # Add scale - with labels for phase or classification
