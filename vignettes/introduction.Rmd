@@ -69,7 +69,7 @@ library(ggplot2)
 
 ## Practical Recommendations
 
-Based on simulation experiments and empirical validation (see Kadlec et al., in prep), we provide the following guidelines:
+Based on simulation experiments and empirical validation (see Kadlec et al., under review), we provide the following guidelines:
 
 ### Profile Data Requirements
 
@@ -85,17 +85,17 @@ Classification confidence depends on the **number of observations** (centroid po
 - **Dispersal/migration**: can be reliably identified from shorter segments (~10 observations) due to strong directional signal
 - **Residential vs. floating**: requires longer observation to accumulate evidence of return movements
 
-The actual duration in days depends on your centroid interval:
+The actual duration in days depends on your aggregation interval:
 
-| Centroid interval | 30 observations = | 60 observations = |
-|-------------------|-------------------|-------------------|
+| Aggregation interval | 30 observations = | 60 observations = |
+|----------------------|-------------------|-------------------|
 | Daily (24h)       | 30 days           | 60 days           |
 | 12-hour           | 15 days           | 30 days           |
 | 6-hour            | 7.5 days          | 15 days           |
 
-### Temporal Resolution (Centroid Interval)
+### Temporal Resolution (Aggregation Interval)
 
-The optimal centroid interval depends on species movement dynamics:
+The optimal aggregation interval depends on species movement dynamics:
 
 - **Daily centroids (24h)**: recommended for large mammals, smooths daily activity patterns
 - **12-hour centroids**: appropriate for species with faster behavioural transitions (e.g., breeding birds)
@@ -125,7 +125,7 @@ A researcher should perform this classification based on:
 - Knowledge of individual life histories
 - Species ecology and expected movement patterns
   
-```{r profile}
+```{r profile, warning = FALSE}
 data_profile <- mvmt(
   data = wolf_profiles,
   x = x,
@@ -326,11 +326,11 @@ animal_bp
 
 ### Reference Profiles
 
-View the metric profiles for each movement phase:
+View the metric profiles for each movement phase. In the wolf data, `rolling_sd` and `volatility` are strongly correlated, so only `rolling_sd` is used and the example works with five metrics:
 
 ```{r profiles}
 selected_metrics <- c("slope", "r_squared", "rolling_sd",
-                      "volatility", "reversal_rate", "autocorrelation")
+                      "reversal_rate", "autocorrelation")
 
 profiles(nsd_profile, metrics = selected_metrics)
 ```
@@ -404,27 +404,28 @@ classify(
 )
 ```
 
-```{r classify-single, echo=FALSE}
-# Single bootstrap - resamples reference data
-results <- classify(
-  profiles = nsd_profile, 
-  unknown_data = animal_bp,
-  metrics = selected_metrics, 
-  bootstrap = "single", 
-  n_boot = 100,
-  verbose = FALSE
-)
-
-results
-```
-
-```{r classify-double, eval = FALSE}
-# Double bootstrap - resamples both reference and unknown (slower)
+```{r classify-double}
+# Double bootstrap - resamples both reference and unknown data
+set.seed(2303)
 results <- classify(
   profiles = nsd_profile, 
   unknown_data = animal_bp,
   metrics = selected_metrics, 
   bootstrap = "double", 
+  n_boot = 100,
+  verbose = FALSE
+)
+
+print(results, width = Inf)
+```
+
+```{r classify-single, eval = FALSE}
+# Single bootstrap - resamples reference data only (faster)
+results <- classify(
+  profiles = nsd_profile, 
+  unknown_data = animal_bp,
+  metrics = selected_metrics, 
+  bootstrap = "single", 
   n_boot = 100
 )
 ```
@@ -434,8 +435,8 @@ results <- classify(
 | Option | Description | Output Format | Use case |
 |--------|-------------|---------------|----------|
 | `NULL` | No bootstrap | `"73.3%"` | Quick exploration |
-| `"single"` | Resample reference only | `"81.1% [63.1%, 99.4%]"` | Standard analysis |
-| `"double"` | Resample both | `"82.4% [70.1%, 90.3%]"` | Full uncertainty quantification |
+| `"single"` | Resample reference only | `"81.1% [63.1%, 99.4%]"` | Faster exploration |
+| `"double"` | Resample both | `"82.4% [70.1%, 90.3%]"` | Standard analysis, full uncertainty quantification |
 
 **Interpreting confidence intervals:**
 
@@ -443,9 +444,9 @@ results <- classify(
 - **Wide intervals** (e.g., 65% [35%, 90%]): Uncertainty due to limited data or ambiguous patterns
 - **Overlapping probabilities** (e.g., residential 55% vs. floating 42%): Genuinely ambiguous case
 
-Wide confidence intervals are not methodological failures — they honestly acknowledge insufficient information or genuine ecological ambiguity (e.g., transitional periods, mixed behaviours).
+Wide confidence intervals are not methodological failures; they honestly acknowledge insufficient information or genuine ecological ambiguity (e.g., transitional periods, mixed behaviours).
 
-**Recommendation**: For datasets with small profile samples (<15–20 segments total), use single bootstrap to avoid instability from resampling already-limited data.
+**Recommendation**: Use the double bootstrap for final analyses, as in the case studies of Kadlec et al. (under review). The single bootstrap is faster and useful for exploring settings.
 
 ## Step 6: Review and Assign
 
@@ -491,9 +492,9 @@ Period: 2024-10-22 to 2025-04-23
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 PROBABILITIES:
-  1. residential   77.2% [69.0%, 87.6%]
-  2. dispersal     0.4% [0.1%, 1.1%]
-  3. floating      22.4% [12.2%, 30.7%]
+  1. residential   93.5% [78.7%, 99.9%]
+  2. dispersal     0.0% [0.0%, 0.2%]
+  3. floating      6.5% [0.1%, 21.2%]
 
 Suggested: residential
 Your choice [Enter=1, 0-3, q]: 
@@ -583,11 +584,11 @@ segmented <- nsd_test |>
 
 # 5. Classify
 metrics <- c("slope", "r_squared", "rolling_sd",
-             "volatility", "reversal_rate", "autocorrelation")
+             "reversal_rate", "autocorrelation")
 
 results <- classify(unknown_data = segmented, profiles = nsd_prof,
                     metrics = metrics,
-                    bootstrap = "double", n_boot = 1000)
+                    bootstrap = "double", n_boot = 100)
 
 # 6. Review and finalize
 final <- review(results)
